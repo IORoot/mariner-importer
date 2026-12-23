@@ -1,6 +1,6 @@
 # Docker Compose and Kubernetes import
 
-Status: ready-for-agent
+Status: built 2026-12-23
 
 Adds two import types to the design in `2026-12-23-mariner-importer-design.md`, which still holds for everything not said here. Terms are those of Mariner's `GLOSSARY.md`.
 
@@ -72,6 +72,7 @@ Each reads a folder and writes a diagram, or updates one, keeping the author's c
 - **Known images** decide a Node's Entity type and Icon, by the image's name without registry or tag: databases, caches, queues, proxies and buckets get theirs, and anything else is a `container`, with an Icon where its product has one. An image is known by a table, so adding one is one entry.
 - **Which service a value names:** the host of a URL, or `name:port`, anywhere in the value; a bare name only if the variable's own name says it is an address (`DB_HOST`, `REDIS_URL`). User names and passwords in URLs are removed before looking. Only names of services being imported can match, and only the match is kept.
 - Two things joined for several reasons get one Link. What one names in its settings decides the direction over the order they start in. If each names the other the Link is `<-->`.
+- Links whose only reason is a telemetry setting (`OTEL_…`, `SENTRY_…` and the like) are left out unless `--all-links` is given, and counted: every service may have one.
 - "Users" is one `cloud`, outside every root, drawn only if something is joined to it.
 - YAML is read with the `yaml` package. A Compose file or manifest that isn't valid YAML stops the run, names the file and writes nothing.
 
@@ -86,7 +87,7 @@ Each reads a folder and writes a diagram, or updates one, keeping the author's c
 ### Kubernetes
 
 - `cluster`, then a `zone` for each namespace, then workloads. What names no namespace is in `default`, or in `--namespace`.
-- A workload is known by the image of its first container. Bare Pods and ReplicaSets are drawn; Jobs are not, as they end.
+- A workload is known by the image of the container it is named after, or else its first. Bare Pods and ReplicaSets are drawn; Jobs are not, as they end.
 - More than one replica becomes `×3`; one that an autoscaler sets becomes `×N`.
 - A Service is found by its selector and never drawn, except as part of a Link's label, such as `web :80`.
 - An Ingress, Gateway, or route with no Gateway among the files is a `load-balancer`, labelled with its host if it has just one. Users are joined to each, and straight to a workload whose Service is of type LoadBalancer.
@@ -118,7 +119,7 @@ Each reads a folder and writes a diagram, or updates one, keeping the author's c
 - One seam, the one there is: the public library, a folder in and Mariner text out. Tests say what a person would see in the diagram, not how it was worked out, and every result goes through Mariner's own `parse`. The existing Terraform tests are the pattern.
 - Small fixtures for each type: a stack with networks, a proxy, a database, a profile and an override; manifests with routes and ConfigMaps; a small chart; a base with two overlays. Each fixture with a password checks that it isn't in the diagram or record. Updating is tested once per type, as its rules are shared.
 - Helm and Kustomize tests run the real programs, and are skipped, saying so, where they aren't installed.
-- `pnpm samples` gains, at pinned commits: Docker's `awesome-compose` and voting app; Google's microservices demo; and the OpenTelemetry demo and Prometheus stack charts, whose dependencies the sample script downloads.
+- `pnpm samples` gains, at pinned commits: a few of Docker's `awesome-compose` stacks (all forty together take Mariner four minutes to lay out) and its voting app; Google's microservices demo; and the OpenTelemetry demo and Prometheus stack charts, whose dependencies the sample script downloads.
 - The author's own Postiz and WordPress stacks are tried by hand and stay out of the repository.
 - Each sample's diagram is drawn and looked at.
 
@@ -135,4 +136,5 @@ This can't prove that a diagram matches what is running, or that a chart renders
 
 ## Further Notes
 
-- Drawing every relationship buried the Azure samples until permission, security group and private DNS Links were hidden. If one kind of Link does the same here, it is to be hidden behind `--all-links` too, and this spec updated.
+- Drawing every relationship buried the Azure samples until permission, security group and private DNS Links were hidden. If one kind of Link does the same here, it is to be hidden behind `--all-links` too, and this spec updated. Telemetry was the first.
+- `docker compose config` gave the same services, networks, ports, volumes and variables as this reader for 48 real stacks when it was built.

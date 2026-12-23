@@ -1,4 +1,4 @@
-/** What every import type produces. It knows nothing of Terraform, or of how Mariner's text is written. */
+/** What every import type produces. It knows nothing of any one of them, or of how Mariner's text is written. */
 
 /** A thing to draw. */
 export interface ImportedNode {
@@ -27,7 +27,11 @@ export interface ImportedLink {
   readonly label?: string;
 }
 
+export type ImportType = "terraform" | "compose" | "kubernetes";
+
 export interface Infrastructure {
+  /** An update must be of the same type as made the diagram. */
+  readonly importType: ImportType;
   /** Every Platform comes before what stands on it. */
   readonly nodes: readonly ImportedNode[];
   readonly links: readonly ImportedLink[];

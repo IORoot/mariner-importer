@@ -1,19 +1,24 @@
 /** Turns infrastructure code into Mariner diagrams, and keeps them up to date. */
+import { type ComposeOptions, readCompose } from "./compose/index.ts";
 import { checkSource } from "./diagram/check.ts";
 import { type Diagram, writeDiagram, type WrittenDiagram } from "./diagram/diagram.ts";
-import type { Infrastructure, Notes } from "./infrastructure.ts";
+import { ImportError, type Infrastructure, type Notes } from "./infrastructure.ts";
+import { type KubernetesOptions, readKubernetes } from "./kubernetes/index.ts";
 import { readTerraform, type TerraformOptions } from "./terraform/index.ts";
 
+export { type ComposeOptions, readCompose } from "./compose/index.ts";
 export type { Changes, Diagram, WrittenDiagram } from "./diagram/diagram.ts";
 export { type ImportRecord, readRecord, writeRecord } from "./diagram/record.ts";
 export {
   type ImportedLink,
   type ImportedNode,
   ImportError,
+  type ImportType,
   type Infrastructure,
   type LinkOperator,
   type Notes,
 } from "./infrastructure.ts";
+export { type KubernetesOptions, readKubernetes } from "./kubernetes/index.ts";
 export { readTerraform, type TerraformOptions } from "./terraform/index.ts";
 
 export interface Imported extends WrittenDiagram {
@@ -22,6 +27,12 @@ export interface Imported extends WrittenDiagram {
 
 /** Writes any import type's infrastructure as a diagram, or into `existing`. Mariner has parsed what it gives. */
 export const importInfrastructure = async (infrastructure: Infrastructure, existing?: Diagram): Promise<Imported> => {
+  const { importType } = infrastructure;
+  const made = existing?.record.importType ?? "terraform";
+  if (existing && made !== importType)
+    throw new ImportError(
+      `The diagram was made from ${made}, so ${importType} would replace all of it. Use another file.`,
+    );
   const written = writeDiagram(infrastructure, existing);
   try {
     await checkSource(written.source);
@@ -46,3 +57,17 @@ export const importTerraform = async (
   options: TerraformOptions = {},
   existing?: Diagram,
 ): Promise<Imported> => importInfrastructure(await readTerraform(folder, options), existing);
+
+/** Imports a folder of Docker Compose files. */
+export const importCompose = async (
+  folder: string,
+  options: ComposeOptions = {},
+  existing?: Diagram,
+): Promise<Imported> => importInfrastructure(await readCompose(folder, options), existing);
+
+/** Imports a folder of Kubernetes manifests, Helm charts or Kustomize overlays. */
+export const importKubernetes = async (
+  folder: string,
+  options: KubernetesOptions = {},
+  existing?: Diagram,
+): Promise<Imported> => importInfrastructure(await readKubernetes(folder, options), existing);

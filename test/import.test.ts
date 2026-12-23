@@ -225,3 +225,10 @@ test("the command won't replace a diagram it didn't make, or write anything from
   await run(["terraform", fixture("web-app"), "-o", output, "--var", "name=another"]);
   expect(await readFile(output, "utf8")).toContain('"another-api"');
 });
+
+test("the command refuses an option that is for another type, and a type it doesn't know", async () => {
+  await expect(run(["compose", fixture("stack"), "--var", "a=b"])).rejects.toThrow("--var is only for terraform");
+  await expect(run(["pulumi", fixture("stack")])).rejects.toThrow("can't be imported");
+  await run(["compose", fixture("stack"), "-o", output, "--profile", "debug"]);
+  expect(await readFile(output, "utf8")).toContain("admin --> db ");
+});

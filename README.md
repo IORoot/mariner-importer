@@ -1,44 +1,81 @@
 # Mariner importer
 
-Turns infrastructure code into [Mariner](https://github.com/IORoot/mariner.js) diagrams, and keeps them up to date. It reads Terraform for Azure so far; AWS and Google Cloud are next.
+Turns infrastructure code into [Mariner](https://github.com/IORoot/mariner.js) diagrams, and keeps them up to date. It reads:
 
-It only reads files. It never runs Terraform, uses credentials or goes online.
+- **Terraform** for Azure; AWS and Google Cloud are next
+- **Docker Compose**
+- **Kubernetes** manifests, Helm charts and Kustomize overlays
+
+It never deploys anything, uses credentials or goes online.
 
 ## Use
 
-Needs Node 22.18 or later and pnpm.
+Needs Node 22.18 or later and pnpm. Charts also need `helm`, and overlays `kubectl`.
 
 ```sh
 pnpm install
 node src/cli.ts terraform ./infra -o infra.mariner
+node src/cli.ts compose ./app -o app.mariner
+node src/cli.ts kubernetes ./deploy -o cluster.mariner
 ```
 
-Run the same command again after the Terraform changes. Terraform decides what exists; your labels, colours, positions, ids and hand-added things are kept, and what you deleted stays deleted. That relies on `infra.mariner.import.json`, written beside the diagram: commit both.
+Run the same command again after the code changes. The code decides what exists; your labels, colours, positions, ids and hand-added things are kept, and what you deleted stays deleted. That relies on `infra.mariner.import.json`, written beside the diagram: commit both.
 
 | Option | Does |
 |---|---|
 | `-o, --output <file>` | The diagram to create or update; without it, the diagram is printed |
 | `--root <folder>` | Import only this root, given from the folder being imported; repeatable |
-| `--var-file <file>`, `--var <name=value>` | Terraform variables; repeatable |
-| `--all-links` | Draw permission, security group and private DNS links too |
+| `--all-links` | Draw the links that are usually too many to read |
 | `--all` | Draw the plumbing too, and all links |
 | `--dry-run` | Say what would change and write nothing |
 | `--force` | Replace a diagram that has no import record |
 
+| Only for | Option | Does |
+|---|---|---|
+| Terraform | `--var-file <file>`, `--var <name=value>` | Variables; repeatable |
+| Compose | `-f, --file <file>` | Use this file, given from the folder, not the standard ones; repeatable |
+| Compose | `--profile <name>` | Include the services behind this profile; repeatable |
+| Helm | `--values <file>`, `--set <name=value>` | Chart values, for every chart imported; repeatable |
+| Kubernetes | `--namespace <name>` | Where whatever names no namespace goes |
+
 ## What you get
 
-- **Several roots** (`envs/dev`, `envs/prod`) are drawn side by side in one diagram, joined only where one certainly uses something in another.
-- **Plumbing** such as network interfaces and role assignments isn't drawn, but decides what stands where and what is joined. The summary counts it.
+**Several roots** (Terraform roots, Compose projects, charts or overlays) are drawn side by side in one diagram, joined only where one certainly uses something in another. The summary counts whatever wasn't drawn.
+
+### Terraform
+
+- **Plumbing** such as network interfaces and role assignments isn't drawn, but decides what stands where and what is joined.
 - **Permission, security group and private DNS links** are left out, as they soon bury everything else. Something that exists elsewhere and is only joined by one of these is left out with them. `--all-links` draws both.
-- **What Mariner has no type for** is a rectangle, with its Simple Icons icon if there is one. The icon is loaded from simpleicons.org when the diagram is viewed.
+- **What Mariner has no type for** is a rectangle, with its product's icon if there is one.
 - **Names** come from the code. If one depends on a variable with no value, the block's own name is used: pass `--var` or `--var-file` for the real ones. Roots also find each other by name.
 - **Remote modules** are followed if `terraform init` has downloaded them. An Azure Verified Module is drawn as what it makes even if it hasn't.
 
+### Docker Compose
+
+- Services stand on their networks, in a Docker host, with their named volumes. Mounted folders are drawn only with `--all`.
+- It reads what `docker compose up` would: the override file, `.env`, `extends` and `include`. Variables set only in your shell aren't used.
+
+### Kubernetes
+
+- Each workload is drawn once, in its namespace, with its number of replicas. Services aren't drawn: they are the labels on the lines, such as `web :80`.
+- Ingress, Gateway API, Traefik and Istio routes are the ways in.
+- ConfigMaps, Secrets, permissions, Jobs, Helm hooks and types it doesn't know are left out; `--all` draws all but the hooks.
+- Helm and kubectl only write out manifests here. They are given no cluster and no way to the network, so a chart's own charts must be downloaded first.
+
+### Both of those
+
+- **Arrows** come from settings that name another service (`DB_HOST=db`), and in Compose from `depends_on` too. An address that is only in a program's own code can't be seen.
+- **Telemetry links**, from settings such as `OTEL_EXPORTER_OTLP_ENDPOINT`, are left out unless `--all-links` is given.
+- **Well-known images** are drawn as what they are: Postgres as a database, Traefik as a proxy.
+- **Passwords** and other values never reach the diagram or its record.
+
+Icons are loaded from simpleicons.org when the diagram is viewed.
+
 ## Limits
 
-- It shows what the code says, not what is deployed.
-- `.tf.json` files and Terragrunt aren't read.
-- Past about 100 Links a diagram is hard to read, and slow for Mariner to open: about 130 take 10 seconds and about 320 a minute or two. Use `--root` to import less at a time.
+- It shows what the code says, not what is running.
+- `.tf.json` files, Terragrunt, and what Argo CD, Flux or an operator would make aren't read.
+- Past about 100 Links a diagram is hard to read, and slow for Mariner to open, taking up to minutes. Use `--root` to import less at a time.
 
 ## As a library
 
@@ -50,13 +87,13 @@ const { source, record, changes, notes } = await importTerraform("./infra");
 const next = await importTerraform("./infra", {}, { source, record });
 ```
 
-`importInfrastructure` does the same for Nodes and Links from anywhere else, which is how another import type is added.
+`importCompose` and `importKubernetes` work the same way. `importInfrastructure` does the same for Nodes and Links from anywhere else, which is how another import type is added.
 
 ## Develop
 
 | Command | Does |
 |---|---|
 | `pnpm test` | Runs the tests |
-| `pnpm samples` | Imports real Azure projects, side by side, in a minute or two; downloads them the first time |
+| `pnpm samples` | Imports real projects, side by side, in about a minute; downloads them the first time, which needs `helm` |
 | `pnpm typecheck` | Type-checks everything |
 | `pnpm format` | Formats with Biome |

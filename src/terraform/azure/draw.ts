@@ -546,7 +546,7 @@ class Drawing {
     }
   }
 
-  draw(): Omit<Infrastructure, "moved" | "notes"> & {
+  draw(): Omit<Infrastructure, "importType" | "moved" | "notes"> & {
     readonly leftOut: Map<string, number>;
     readonly plain: Map<string, number>;
   } {

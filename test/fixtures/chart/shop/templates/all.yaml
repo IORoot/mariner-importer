@@ -1,0 +1,22 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-web
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector: { matchLabels: { app: web } }
+  template:
+    metadata: { labels: { app: web } }
+    spec:
+      containers:
+        - name: web
+          image: nginx
+          env: [{ name: PASSWORD, value: {{ .Values.password | quote }} }]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: test
+  annotations: { helm.sh/hook: test }
+spec: { containers: [{ name: test, image: busybox }] }

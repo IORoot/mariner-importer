@@ -1,0 +1,8 @@
+services:
+  blog:
+    image: ghost:5
+    networks: [edge]
+networks:
+  edge:
+    external: true
+    name: shared-edge

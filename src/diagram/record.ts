@@ -1,5 +1,5 @@
 /** What the importer remembers of what it last wrote, so that it can tell its own work from the author's. */
-import { ImportError, type LinkOperator } from "../infrastructure.ts";
+import { ImportError, type ImportType, type LinkOperator } from "../infrastructure.ts";
 
 export interface RecordedNode {
   readonly id: string;
@@ -21,6 +21,8 @@ export interface RecordedLink {
 export interface ImportRecord {
   readonly version: 1;
   readonly about: string;
+  /** What made the diagram. Records from before there was a choice don't say: it was Terraform. */
+  readonly importType?: ImportType;
   readonly nodes: Readonly<Record<string, RecordedNode>>;
   readonly links: Readonly<Record<string, RecordedLink>>;
 }

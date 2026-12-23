@@ -337,5 +337,9 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
   // An update that changes nothing leaves the file as it was, down to its last blank line.
   const source = page.toString();
   const isSame = existing && source.trimEnd() === existing.source.trimEnd();
-  return { source: isSame ? existing.source : source, record: { ...emptyRecord(), nodes, links }, changes };
+  return {
+    source: isSame ? existing.source : source,
+    record: { ...emptyRecord(), importType: infrastructure.importType, nodes, links },
+    changes,
+  };
 };

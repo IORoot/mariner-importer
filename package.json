@@ -24,7 +24,8 @@
   },
   "dependencies": {
     "@cdktn/hcl2json": "^0.25.3",
-    "mariner-js": "^0.3.3"
+    "mariner-js": "^0.3.3",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

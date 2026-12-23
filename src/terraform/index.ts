@@ -33,5 +33,5 @@ export const readTerraform = async (path: string, options: TerraformOptions = {}
     const at = (address: string) => (root.name === "." ? address : `${root.name}//${address}`);
     return root.module.moved().map(([from, to]) => [at(from), at(to)] as const);
   });
-  return { ...drawn, moved: new Map(moved), notes: { warnings, leftOut, plain } };
+  return { importType: "terraform", ...drawn, moved: new Map(moved), notes: { warnings, leftOut, plain } };
 };

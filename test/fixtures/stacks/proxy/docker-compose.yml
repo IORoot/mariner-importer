@@ -1,0 +1,10 @@
+services:
+  caddy:
+    image: caddy
+    networks: [edge]
+    ports: ["443:443"]
+    environment:
+      UPSTREAM: http://blog:2368
+networks:
+  edge:
+    name: shared-edge
