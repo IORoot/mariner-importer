@@ -20,7 +20,7 @@ mariner-import terraform ./infra -o infra.mariner
 
 **Version one:** Azure (`azurerm`, some `azapi`) from raw `.tf` files; library and command; create and update; several roots in one diagram; rectangles for what Mariner has no type for.
 
-**Later, in order:** AWS, Google Cloud, `terraform show -json` plan or state, then Docker Compose and Kubernetes.
+**Later, in order:** Docker Compose and Kubernetes (see `2026-12-23-compose-and-kubernetes-import-design.md`), AWS, Google Cloud, `terraform show -json` plan or state.
 
 **Not included:** a playground button, live cloud access, AI, publishing to npm. The package stays `private` until it has worked on several real repositories; it is MIT.
 
