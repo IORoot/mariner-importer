@@ -1,6 +1,6 @@
 /** Every root being imported together, so that each can look things up in the others. */
 import { existsSync } from "node:fs";
-import { readdir } from "node:fs/promises";
+import { readdir, stat } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import { ImportError } from "../infrastructure.ts";
 import { evaluateJson, type Scope } from "./evaluate.ts";
@@ -77,11 +77,11 @@ export class Workspace {
   static async open(path: string, options: TerraformOptions, moduleType: Workspace["moduleType"]): Promise<Workspace> {
     const workspace = new Workspace(moduleType);
     const { folders } = workspace;
-    if (!existsSync(path)) throw new ImportError(`There is no folder at ${path}.`);
+    if (!(await isFolder(path))) throw new ImportError(`There is no folder at ${path}.`);
     const found = options.roots?.length
       ? options.roots.map((root) => resolve(path, root))
       : await findRoots(path, folders);
-    for (const root of found) if (!existsSync(root)) throw new ImportError(`There is no folder at ${root}.`);
+    for (const root of found) if (!(await isFolder(root))) throw new ImportError(`There is no folder at ${root}.`);
     if (!found.length) throw new ImportError(`There are no .tf files in ${path}.`);
 
     const shared = new Map<string, Value>();
@@ -146,6 +146,8 @@ export class Workspace {
     return matches.length === 1 ? matches[0]!.module.outputs : undefined;
   }
 }
+
+const isFolder = async (path: string): Promise<boolean> => existsSync(path) && (await stat(path)).isDirectory();
 
 /** The backend settings that together say which state it is. */
 const PLACES = new Set(["key", "prefix", "bucket", "container_name", "storage_account_name"]);

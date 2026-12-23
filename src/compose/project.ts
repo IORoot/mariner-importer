@@ -1,6 +1,6 @@
 /** Reads a Compose project as `docker compose up` would: its files merged, its variables filled in. */
 import { existsSync } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import {
   asList,
@@ -293,6 +293,11 @@ export interface ProjectOptions {
 export const readProjects = async (path: string, options: ProjectOptions): Promise<Project[]> => {
   const here = resolve(path);
   if (!existsSync(here)) throw new ImportError(`${path} isn't there.`);
+  if ((await stat(here)).isFile()) {
+    if (options.files || options.roots)
+      throw new ImportError(`${path} is a file. Give its folder to use --file or --root.`);
+    return readProjects(dirname(here), { ...options, files: [here] });
+  }
   if (options.files && options.roots) throw new ImportError("Use --file or --root, not both.");
   const folders = options.files
     ? [here]

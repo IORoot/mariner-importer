@@ -22,6 +22,7 @@ export class ContainerDrawing {
   readonly #leftOut = new Map<string, number>();
   readonly #plain = new Map<string, number>();
   readonly #warnings: string[] = [];
+  readonly #moved = new Map<string, string>();
   readonly #allLinks: boolean;
 
   constructor(allLinks: boolean) {
@@ -75,6 +76,10 @@ export class ContainerDrawing {
     if (!this.#warnings.includes(warning)) this.#warnings.push(warning);
   }
 
+  moved(from: string, to: string): void {
+    this.#moved.set(from, to);
+  }
+
   finish(importType: ImportType): Infrastructure {
     const links = [...this.#links].map(([key, { from, to, operator, labels }]): ImportedLink => {
       const said = [...labels];
@@ -88,13 +93,13 @@ export class ContainerDrawing {
       importType,
       nodes: [...(hasUsers ? [users] : []), ...this.#nodes.values()],
       links,
-      moved: new Map(),
+      moved: this.#moved,
       notes: { warnings: this.#warnings, leftOut: this.#leftOut, plain: this.#plain },
     };
   }
 }
 
-/** The keys and zones of several roots standing side by side; of just one, nothing extra. */
+/** The keys of each root, and the zones that several stand in, side by side. */
 export class Roots {
   readonly #drawing: ContainerDrawing;
   readonly #isOne: boolean;
@@ -107,7 +112,16 @@ export class Roots {
 
   /** How to make keys in this root, and the zone to stand things in. */
   start(name: string): { readonly key: (name: string) => string; readonly zone: { readonly parent?: string } } {
-    if (this.#isOne) return { key: (one) => one, zone: {} };
+    // The same however many there are, so that a second root beside the first costs the author nothing.
+    const key = (one: string) => (name === "." ? one : `${name}//${one}`);
+    if (this.#isOne) {
+      const keyAndOld = (one: string) => {
+        // Records from before that rule have the keys of a root by itself without its name.
+        if (name !== ".") this.#drawing.moved(one, key(one));
+        return key(one);
+      };
+      return { key: keyAndOld, zone: {} };
+    }
     const zone = this.#drawing.node({
       key: `root//${name}`,
       type: "zone",
@@ -116,6 +130,6 @@ export class Roots {
       ...(this.#last && { rightOf: this.#last }),
     });
     this.#last = zone;
-    return { key: (one) => `${name}//${one}`, zone: { parent: zone } };
+    return { key, zone: { parent: zone } };
   }
 }

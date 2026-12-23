@@ -103,7 +103,10 @@ const overlay = async (path: string, name: string): Promise<string> => {
   return output("kubectl", ["kustomize", path], `the overlay ${name}`);
 };
 
-const isManifest = (text: string) => /^["']?kind["']?:/m.test(text) && /^["']?apiVersion["']?:/m.test(text);
+const isManifest = (text: string) =>
+  text.trimStart().startsWith("{")
+    ? /"kind"\s*:/.test(text) && /"apiVersion"\s*:/.test(text)
+    : /^["']?kind["']?:/m.test(text) && /^["']?apiVersion["']?:/m.test(text);
 
 /** Every resource in some manifests, with lists taken apart. */
 const resourcesIn = (text: string, path: string): YamlMap[] => {
@@ -176,7 +179,8 @@ export const readRoots = async (path: string, options: RootOptions): Promise<Roo
     for (const root of options.roots) {
       const folder = resolve(here, root);
       if (!existsSync(folder)) throw new ImportError(`${folder} isn't there.`);
-      if (kustomizationIn(folder)) found.push({ kind: "overlay", path: folder, files: [] });
+      if ((await stat(folder)).isFile()) found.push({ kind: "manifests", path: folder, files: [folder] });
+      else if (kustomizationIn(folder)) found.push({ kind: "overlay", path: folder, files: [] });
       else {
         // The folder itself, and not what else is in it.
         const all = await find(folder);

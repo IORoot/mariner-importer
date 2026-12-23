@@ -232,3 +232,11 @@ test("the command refuses an option that is for another type, and a type it does
   await run(["compose", fixture("stack"), "-o", output, "--profile", "debug"]);
   expect(await readFile(output, "utf8")).toContain("admin --> db ");
 });
+
+test("a file may be given in place of a folder, except for Terraform", async () => {
+  await run(["compose", `${fixture("stack")}/compose.yaml`, "-o", output]);
+  expect(await readFile(output, "utf8")).toContain('users --> db : ":5432"');
+  await run(["kubernetes", fixture("manifests"), "--root", "web.yaml", "-o", output, "--force"]);
+  expect(await readFile(output, "utf8")).not.toContain("zone root-");
+  await expect(run(["terraform", `${fixture("web-app")}/main.tf`])).rejects.toThrow("There is no folder at");
+});

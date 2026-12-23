@@ -246,3 +246,36 @@ test.skipIf(!isInstalled("kubectl", "version", "--client"))(
     await expect(importKubernetes(fixture("remote"))).rejects.toThrow("would have to be downloaded");
   },
 );
+
+test("a second project beside the first leaves the author's changes to the first alone", async () => {
+  const folder = await copyOf("stacks");
+  await rm(join(folder, "blog"), { recursive: true });
+  const { source, record } = await importCompose(folder);
+  const edited = source.replace('"caddy"', '"Front door"');
+  expect(edited).not.toBe(source);
+
+  await cp(join(fixture("stacks"), "blog"), join(folder, "blog"), { recursive: true });
+  // Records were once written without the name of a root that was by itself.
+  const old = JSON.parse(JSON.stringify(record).replaceAll("proxy//", "")) as typeof record;
+  const again = await importCompose(folder, { roots: ["proxy"] }, { source: edited, record: old });
+  expect(again.source).toBe(edited);
+  expect(again.record).toEqual(record);
+
+  const both = await importCompose(folder, {}, again);
+  await drawn(both.source);
+  expect(both.source).toContain('"Front door"');
+  expect(both.changes.removed).toEqual([]);
+});
+
+test("manifests may be JSON", async () => {
+  const folder = await copyOf("remote");
+  await rm(join(folder, "kustomization.yaml"));
+  const pod = { apiVersion: "v1", kind: "Pod", metadata: { name: "one" }, spec: { containers: [{ image: "redis" }] } };
+  await writeFile(join(folder, "one.json"), JSON.stringify(pod));
+  const list = { apiVersion: "v1", kind: "List", items: [{ ...pod, metadata: { name: "two" } }] };
+  await writeFile(join(folder, "two.json"), JSON.stringify(list, null, "\t"));
+  await writeFile(join(folder, "package.json"), JSON.stringify({ name: "neither" }));
+  const { source } = await importKubernetes(folder);
+  expect(source).toContain('cache one "one"');
+  expect(source).toContain('cache two "two"');
+});

@@ -44,7 +44,8 @@ export const importInfrastructure = async (infrastructure: Infrastructure, exist
         () => undefined,
         (before: unknown) => (before instanceof Error ? before.message : String(before)),
       );
-      if (wasBroken) throw new Error(`The diagram already has a mistake in it, so it wasn't updated. ${wasBroken}`);
+      if (wasBroken)
+        throw new ImportError(`The diagram already has a mistake in it, so it wasn't updated. ${wasBroken}`);
     }
     throw new Error(`Mariner couldn't read the diagram this made, which is a fault in mariner-importer. ${why}`);
   }
