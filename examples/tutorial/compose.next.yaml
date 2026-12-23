@@ -1,0 +1,23 @@
+services:
+  web:
+    image: nginx:1.29
+    ports: ["8080:80"]
+    depends_on: [api]
+
+  api:
+    image: ghcr.io/example/shop-api:5
+    environment:
+      DATABASE_URL: postgres://shop@db:5432/shop
+      REDIS_URL: redis://cache:6379 # [!code ++]
+    deploy: # [!code ++]
+      replicas: 2 # [!code ++]
+
+  cache: # [!code ++]
+    image: redis:8 # [!code ++]
+
+  db:
+    image: postgres:18
+    volumes: ["orders:/var/lib/postgresql"]
+
+volumes:
+  orders:

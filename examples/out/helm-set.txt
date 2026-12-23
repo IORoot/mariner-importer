@@ -1,0 +1,4 @@
+6 nodes and 3 links.
+Not drawn:
+  Helm hooks ×1
+Wrote set.mariner

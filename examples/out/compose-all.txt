@@ -1,0 +1,4 @@
+12 nodes and 11 links.
+Warnings:
+  Behind a profile, so not drawn (--profile adds them): adminer.
+Wrote all.mariner

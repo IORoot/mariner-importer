@@ -1,0 +1,26 @@
+%% Made by mariner-importer. Import again to update it: your own changes are kept.
+cloud users "Users"
+rack docker-host "Docker host" {
+  subnet network-front "front" {
+    proxy web "web" [icon: https://cdn.simpleicons.org/nginx on top]
+    container api "api"
+  }
+  subnet network-back "back" {
+    container worker "worker ×3"
+    database db "db" [icon: https://cdn.simpleicons.org/postgresql on top]
+    cache cache "cache" [icon: https://cdn.simpleicons.org/redis on top]
+    container telemetry "telemetry" [icon: https://cdn.simpleicons.org/opentelemetry on top]
+  }
+  nas volume-orders "orders"
+}
+
+web --> api [id: link-web-api]
+users --> web : ":8080" [id: link-users-web]
+api --- network-back [id: link-api-network-back]
+api --> db [id: link-api-db]
+api --> cache [id: link-api-cache]
+api --> telemetry [id: link-api-telemetry]
+worker --> db [id: link-worker-db]
+worker --> cache [id: link-worker-cache]
+worker --> telemetry [id: link-worker-telemetry]
+db --- volume-orders [id: link-db-volume-orders]

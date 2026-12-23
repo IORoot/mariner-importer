@@ -1,0 +1,60 @@
+name: Docs
+
+on:
+  push:
+    branches: [docs]
+  pull_request:
+    branches: [docs]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: docs
+          # The pages show when each was last changed.
+          fetch-depth: 0
+      # The importer that the docs are checked against.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: mariner-importer
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: docs/.nvmrc
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - run: npx --yes pnpm@10.31.0 install --frozen-lockfile
+        working-directory: mariner-importer
+      - run: npm ci
+      - run: npm run build
+      - run: npm run check
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/.vitepress/dist
+
+  publish:
+    needs: build
+    # Skipped until GitHub Pages is turned on for the repository.
+    if: github.event_name == 'push' && github.event.repository.has_pages
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

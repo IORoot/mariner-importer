@@ -1,0 +1,2 @@
+6 nodes and 3 links.
+Wrote blog.mariner

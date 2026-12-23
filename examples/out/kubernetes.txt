@@ -1,0 +1,6 @@
+10 nodes and 7 links.
+Not drawn:
+  ConfigMap ×1
+  HorizontalPodAutoscaler ×1
+  Secret ×1
+Wrote shop.mariner

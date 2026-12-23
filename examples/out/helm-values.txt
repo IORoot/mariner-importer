@@ -1,0 +1,4 @@
+7 nodes and 4 links.
+Not drawn:
+  Helm hooks ×1
+Wrote production.mariner

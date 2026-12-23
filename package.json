@@ -1,0 +1,21 @@
+{
+  "name": "mariner-importer-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "vitepress build",
+    "preview": "vitepress preview",
+    "examples": "node checks/examples.mjs --write",
+    "pictures": "node checks/pictures.mjs",
+    "check": "node checks/examples.mjs && node checks/pages.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/departure-mono": "5.2.2",
+    "@types/node": "26.6.12",
+    "esbuild": "0.28.2",
+    "mariner-js": "0.3.3",
+    "typescript": "7.1.2",
+    "vitepress": "1.6.4"
+  }
+}

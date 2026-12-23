@@ -1,0 +1,2 @@
+12 nodes and 5 links.
+Wrote stacks.mariner

@@ -1,0 +1,6 @@
+13 nodes and 10 links.
+Drawn as plain shapes, as Mariner has no type for them:
+  ConfigMap ×1
+  HorizontalPodAutoscaler ×1
+  Secret ×1
+Wrote all.mariner

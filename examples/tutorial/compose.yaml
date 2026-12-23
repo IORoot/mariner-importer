@@ -1,0 +1,17 @@
+services:
+  web:
+    image: nginx:1.29
+    ports: ["8080:80"]
+    depends_on: [api]
+
+  api:
+    image: ghcr.io/example/shop-api:4
+    environment:
+      DATABASE_URL: postgres://shop@db:5432/shop
+
+  db:
+    image: postgres:18
+    volumes: ["orders:/var/lib/postgresql"]
+
+volumes:
+  orders:

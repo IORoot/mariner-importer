@@ -1,0 +1,26 @@
+%% Made by mariner-importer. Import again to update it: your own changes are kept.
+cloud users "Users"
+zone root-blog "blog" {
+  rack docker-host "Docker host" {
+    subnet network-public "public (existing)" {
+      container blog "blog" [icon: https://cdn.simpleicons.org/wordpress on top]
+    }
+    subnet network-default "default" {
+      database db "db" [icon: https://cdn.simpleicons.org/mariadb on top]
+    }
+    nas volume-posts "posts"
+  }
+}
+zone root-proxy "proxy" [right-of: root-blog, gap: 12] {
+  rack docker-host-2 "Docker host" {
+    subnet network-public-2 "public" {
+      proxy traefik "traefik" [icon: https://cdn.simpleicons.org/traefikproxy on top]
+    }
+  }
+}
+
+blog --- network-default [id: link-blog-network-default]
+blog --> db [id: link-blog-db]
+blog --> traefik [id: link-blog-traefik]
+db --- volume-posts [id: link-db-volume-posts]
+users --> traefik : ":80, :443" [id: link-users-traefik]

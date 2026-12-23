@@ -1,0 +1,7 @@
+replicas: 4
+
+ingress:
+  enabled: true
+
+cache:
+  enabled: true

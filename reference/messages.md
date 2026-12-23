@@ -1,0 +1,127 @@
+# Messages
+
+What each message means, and what to do. Words in *italics* stand for your own names. A message that stops an import means that nothing was written.
+
+## About the command
+
+**"*helm*" can't be imported. "terraform", "compose" and "kubernetes" can.**\
+The first word has to be one of the three. Charts and overlays are imported with `kubernetes`.
+
+**--*values* is only for *kubernetes*.**\
+The option belongs to [another import type](/reference/command#all-options).
+
+**Unknown option '--*name*'.**\
+See [all options](/reference/command#all-options).
+
+**--var takes name=value, not "*text*".**\
+Write `--var environment=production`, with no spaces around the equals sign.
+
+**Use --file or --root, not both.**\
+[`--file`](/importers/docker-compose#file) describes one project, and [`--root`](/reference/command#root) chooses between several.
+
+***path* is a file. Give its folder to use --file or --root.**\
+You gave one Compose file to import. Those options are for a folder.
+
+**--values and --set are for Helm charts, and there is none here.**\
+The folder has manifests or overlays, but no `Chart.yaml`. Check the folder.
+
+## About the diagram
+
+***file* wasn't made by an import, or has lost *file*.import.json. Use --force to replace it.**\
+The [import record](/learn/keeping-up-to-date#import-record) isn't beside the diagram. Get it back from version control, or write to another file. [`--force`](/reference/command#force) loses your changes.
+
+***file* can't be read as an import record. Restore it, or use --force to start the diagram again.**\
+The import record is damaged, perhaps by a merge. Get both files back from the same commit.
+
+***file* was written by a newer version of mariner-importer.**\
+[Update the importer](/quick-start/install#update-it).
+
+**The diagram was made from *terraform*, so *compose* would replace all of it. Use another file.**\
+Each diagram has [one import](/learn/keeping-up-to-date#one-import).
+
+**The diagram already has a mistake in it, so it wasn't updated. *line*: *what is wrong***\
+Someone's edit isn't valid Mariner. The message gives the line. See [Errors](https://ioroot.github.io/mariner-docs/syntax/errors) in the Mariner docs. A common one is an id that was changed in a node but not in its links.
+
+**Mariner couldn't read the diagram this made, which is a fault in mariner-importer.**\
+Please [report it](https://github.com/IORoot/mariner-importer/issues), with the message.
+
+## About Terraform
+
+**There is no folder at *path*.**\
+The path is wrong, or is a file. Terraform is imported by the folder. A path given to `--root` is from the folder being imported.
+
+**There are no .tf files in *path*.**\
+Folders called `examples`, `tests` or `fixtures` are skipped. Name one with [`--root`](/reference/command#root) to import it anyway.
+
+**There is no variables file at *path*.**\
+The path given to [`--var-file`](/importers/terraform#var-file) is from the folder you are in.
+
+***file* isn't valid Terraform, so nothing was imported.**\
+The lines after it say where. `terraform validate` or `terraform fmt` will find the same fault.
+
+### Warnings {#terraform-warnings}
+
+**The module *source* isn't on disk, so what it makes isn't known. \`terraform init\` would fetch it.**\
+See [Modules](/importers/terraform#modules). The import carries on without it.
+
+***AWS* isn't supported yet, so *12* of its resources are not drawn.**\
+Only Azure is drawn for now.
+
+**Couldn't read an expression, so it counts as unknown.**\
+The importer doesn't understand part of the code. A name may be less exact, or a link may be missing.
+
+## About Docker Compose
+
+**There is no Compose file in *path*. Use --file if it has another name.**\
+None of the [standard names](/importers/docker-compose#the-folder-to-give-it) is in the folder or in any below it.
+
+**There is no Compose file in *path*.**\
+The folder given to `--root` has none.
+
+***file* isn't there.**\
+A file named by `--file`, `include` or `extends` is missing.
+
+***file* includes itself.** and ***file*: the service *name* extends itself.**\
+Two files or services each depend on the other. Compose refuses them too.
+
+***file*: the service *name* extends one that isn't there.**\
+Check the names under `extends`.
+
+### Warnings {#compose-warnings}
+
+**Behind a profile, so not drawn (--profile adds them): *adminer*.**\
+See [`--profile`](/importers/docker-compose#profile).
+
+## About Kubernetes, Helm and Kustomize
+
+**There are no Kubernetes manifests, charts or kustomizations in *path*.**\
+A manifest has a `kind` and an `apiVersion`. Templates outside a chart aren't manifests.
+
+***path* has no chart, kustomization or manifests of its own.**\
+The folder given to `--root` has only folders of charts or overlays in it. Name one of those.
+
+***The chart shop* needs *helm*, which isn't installed or isn't on the PATH.**\
+Install [Helm](https://helm.sh/docs/intro/install/), or [kubectl](https://kubernetes.io/docs/tasks/tools/) for an overlay.
+
+**The chart *name* needs others that aren't downloaded. Fetch them with: helm dependency update "*path*"**\
+Run that command, then import again. It goes online.
+
+***helm* couldn't write out *the chart shop*.**\
+What follows is Helm's or kubectl's own message. Often a value is required that the chart has no default for. Give it with [`--values`](/importers/helm#values) or [`--set`](/importers/helm#set).
+
+***file* uses *address*, which would have to be downloaded. Put a copy beside it and name that.**\
+An overlay uses a [remote resource](/importers/kustomize#limits).
+
+***file* uses *path*, which isn't there.**\
+A kustomization names a file or folder that is missing.
+
+## About YAML
+
+***file*:*line* isn't valid YAML (*reason*).**\
+The file has a mistake at that line. If the file isn't meant to be read, import a narrower folder.
+
+***file* can't be read: it has an anchor that is missing or used too many times.**\
+A `*name` has no `&name` before it, or the file repeats itself without end.
+
+***path* isn't there.**\
+Check the path of the folder.
