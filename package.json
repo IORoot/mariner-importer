@@ -1,0 +1,35 @@
+{
+  "name": "mariner-importer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Turns infrastructure code into Mariner diagrams.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "mariner-import": "src/cli.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "import": "node src/cli.ts",
+    "samples": "node scripts/samples.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json",
+    "format": "biome format --write .",
+    "format:check": "biome format ."
+  },
+  "dependencies": {
+    "@cdktn/hcl2json": "^0.25.3",
+    "mariner-js": "^0.3.3"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

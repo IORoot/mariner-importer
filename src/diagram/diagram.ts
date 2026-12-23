@@ -1,0 +1,341 @@
+/** Writes imported infrastructure into a Source, new or existing, leaving alone whatever the author did to it. */
+import type { ImportedLink, ImportedNode, Infrastructure } from "../infrastructure.ts";
+import { type Line, type LinkLine, type NodeLine, readLine, splitAttributes, unplace, writeLine } from "./lines.ts";
+import { emptyRecord, type ImportRecord, type RecordedLink, type RecordedNode } from "./record.ts";
+
+export interface Diagram {
+  readonly source: string;
+  readonly record: ImportRecord;
+}
+
+/** What was done, by the label or id a person would know each thing by. */
+export interface Changes {
+  readonly added: readonly string[];
+  readonly removed: readonly string[];
+  readonly changed: readonly string[];
+  /** Left out because the author deleted them. */
+  readonly kept: readonly string[];
+}
+
+export interface WrittenDiagram extends Diagram {
+  readonly changes: Changes;
+}
+
+const OPENING = "%% Made by mariner-importer. Import again to update it: your own changes are kept.";
+const STEP = "  ";
+
+/** A label as it can be written between quotes. */
+const asLabel = (text: string) => text.replaceAll('"', "'").replaceAll("<", "&lt;").replaceAll("\n", "\\n");
+
+const asId = (text: string): string => {
+  const id = text
+    .replace(/[^A-Za-z0-9_]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .toLowerCase();
+  return /^[a-z_]/.test(id) ? id : `n-${id || "ode"}`;
+};
+
+const iconAttribute = (icon: string) => `icon: https://cdn.simpleicons.org/${icon} on top`;
+
+const linkText = (
+  id: string,
+  from: string,
+  to: string,
+  { operator, label }: Pick<ImportedLink, "operator" | "label">,
+) => {
+  const said = label === undefined ? "" : /^[\w][\w /-]*$/.test(label) ? ` : ${label}` : ` : "${asLabel(label)}"`;
+  return `${from} ${operator} ${to}${said} [id: ${id}]`;
+};
+
+class Page {
+  lines: Line[];
+
+  constructor(source: string | undefined) {
+    this.lines = (source ?? `${OPENING}\n`).split("\n").map(readLine);
+  }
+
+  node(id: string): NodeLine | undefined {
+    return this.lines.find((line): line is NodeLine => line.kind === "node" && line.id === id);
+  }
+
+  link(id: string): LinkLine | undefined {
+    return this.lines.find((line): line is LinkLine => line.kind === "link" && line.id === id);
+  }
+
+  /** Every node's id with that of the Platform it is written in. */
+  parents(): Map<string, string | undefined> {
+    const open: string[] = [];
+    const found = new Map<string, string | undefined>();
+    for (const line of this.lines) {
+      if (line.kind === "close") open.pop();
+      if (line.kind !== "node") continue;
+      found.set(line.id, open.at(-1));
+      if (line.opens) open.push(line.id);
+    }
+    return found;
+  }
+
+  ids(): Set<string> {
+    return new Set(this.lines.flatMap((line) => (line.kind === "node" || line.kind === "link" ? (line.id ?? []) : [])));
+  }
+
+  /** Where a node's statement starts, and the line after its last. */
+  span(node: NodeLine): [number, number] {
+    const start = this.lines.indexOf(node);
+    if (!node.opens) return [start, start + 1];
+    let depth = 0;
+    for (let at = start; at < this.lines.length; at++) {
+      const line = this.lines[at]!;
+      if (line.kind === "node" && line.opens) depth++;
+      if (line.kind === "close" && --depth === 0) return [start, at + 1];
+    }
+    return [start, this.lines.length];
+  }
+
+  /** Puts lines at the end of a Platform, or after the last node of all. */
+  insert(lines: readonly Line[], parent: NodeLine | undefined): void {
+    if (parent) {
+      if (!parent.opens) {
+        parent.opens = true;
+        this.lines.splice(this.lines.indexOf(parent) + 1, 0, { kind: "close", text: `${parent.indent}}` });
+      }
+      const [, end] = this.span(parent);
+      this.lines.splice(end - 1, 0, ...indented(lines, parent.indent + STEP));
+      return;
+    }
+    let at = this.lines.findLastIndex((line) => line.kind === "node" || line.kind === "close") + 1;
+    if (!at) {
+      const link = this.lines.findIndex((line) => line.kind === "link");
+      const blank = this.lines.findLastIndex((line) => line.kind === "node" || writeLine(line).trim() !== "") + 1;
+      at = link < 0 ? blank : link;
+    }
+    this.lines.splice(at, 0, ...indented(lines, ""));
+  }
+
+  addLink(line: LinkLine): void {
+    const last = this.lines.findLastIndex((one) => one.kind === "link");
+    if (last >= 0) {
+      this.lines.splice(last + 1, 0, line);
+      return;
+    }
+    while (this.lines.length && writeLine(this.lines.at(-1)!).trim() === "") this.lines.pop();
+    this.lines.push({ kind: "other", text: "" }, line, { kind: "other", text: "" });
+  }
+
+  /** Takes a node out, but leaves what is written in it to its Platform. */
+  remove(id: string): void {
+    const node = this.node(id);
+    if (!node) return;
+    const [start, end] = this.span(node);
+    const inside = node.opens ? this.lines.slice(start + 1, end - 1) : [];
+    this.lines.splice(start, end - start, ...indented(inside, node.indent));
+    this.lines = this.lines.filter((line) => line.kind !== "link" || (line.from !== id && line.to !== id));
+    // Beside something in the same Platform, or beside nothing.
+    for (const line of this.lines) if (line.kind === "node") unplace(line, new Set([id]));
+  }
+
+  move(node: NodeLine, parent: NodeLine | undefined): void {
+    const [start, end] = this.span(node);
+    const lines = this.lines.splice(start, end - start);
+    unplace(node);
+    for (const line of this.lines) if (line.kind === "node") unplace(line, new Set([node.id]));
+    this.insert(lines, parent);
+  }
+
+  toString(): string {
+    return `${this.lines.map(writeLine).join("\n").trimEnd()}\n`;
+  }
+}
+
+/** The same lines with the first at `indent`, and the rest moved with it. */
+const indented = (lines: readonly Line[], indent: string): Line[] => {
+  const first = lines.find((line) => writeLine(line).trim() !== "");
+  const before = first ? /^\s*/.exec(writeLine(first))![0] : "";
+  const shift = (text: string) => (text.startsWith(before) ? indent + text.slice(before.length) : text);
+  for (const line of lines) {
+    if (line.kind === "node") line.indent = shift(line.indent);
+    else if (line.text.trim()) line.text = shift(line.text);
+  }
+  return [...lines];
+};
+
+/** Gives the old record the keys that `moved` blocks have since given things. */
+const carried = (record: ImportRecord, { moved, nodes }: Infrastructure): ImportRecord => {
+  if (!moved.size) return record;
+  const wanted = new Set(nodes.map((node) => node.key));
+  const rename = (key: string): string => {
+    for (const [from, to] of moved) {
+      const isIt = key === from || (key.startsWith(from) && /^[.[ ]/.test(key.slice(from.length)));
+      const next = isIt ? to + key.slice(from.length) : key;
+      if (isIt && !wanted.has(key) && wanted.has(next)) return next;
+    }
+    return key;
+  };
+  const renamed = Object.entries(record.nodes).map(([key, node]) => {
+    return [rename(key), { ...node, ...(node.parent && { parent: rename(node.parent) }) }] as const;
+  });
+  const links = Object.entries(record.links).map(
+    ([key, link]) => [key.split(" & ").map(rename).sort().join(" & "), link] as const,
+  );
+  return { ...record, nodes: Object.fromEntries(renamed), links: Object.fromEntries(links) };
+};
+
+export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram): WrittenDiagram => {
+  const page = new Page(existing?.source);
+  const before = carried(existing?.record ?? emptyRecord(), infrastructure);
+  const wanted = new Map(infrastructure.nodes.map((node) => [node.key, node]));
+  const changes = { added: [] as string[], removed: [] as string[], changed: [] as string[], kept: [] as string[] };
+  const nodes: Record<string, RecordedNode> = {};
+  const links: Record<string, RecordedLink> = {};
+  const said = ({ label }: { readonly label: string }) => label.replaceAll("\\n", " ").replaceAll("\n", " ");
+
+  const taken = page.ids();
+  const freeId = (hint: string): string => {
+    const base = asId(hint);
+    let id = base;
+    for (let at = 2; taken.has(id); at++) id = `${base}-${at}`;
+    taken.add(id);
+    return id;
+  };
+
+  // Which node on the page is which, by key. One that has gone was deleted, unless it was only given a new id.
+  const parentsBefore = page.parents();
+  const idOf = new Map<string, string>();
+  const recordedIds = new Set(Object.values(before.nodes).map((node) => node.id));
+  const claimed = new Set<string>();
+  for (const [key, node] of Object.entries(before.nodes)) {
+    if (node.deleted) continue;
+    if (page.node(node.id)) {
+      idOf.set(key, node.id);
+      continue;
+    }
+    const alike = page.lines.filter(
+      (line): line is NodeLine =>
+        line.kind === "node" &&
+        line.type === node.type &&
+        line.label === asLabel(node.label) &&
+        !recordedIds.has(line.id) &&
+        !claimed.has(line.id),
+    );
+    if (alike.length !== 1) continue;
+    idOf.set(key, alike[0]!.id);
+    claimed.add(alike[0]!.id);
+  }
+  const lineOf = (key: string | undefined) => {
+    const id = key === undefined ? undefined : idOf.get(key);
+    return id === undefined ? undefined : page.node(id);
+  };
+  /** Those still where the importer put them. */
+  const unmoved = new Set(
+    Object.entries(before.nodes).flatMap(([key, node]) => {
+      const id = idOf.get(key);
+      return id !== undefined && parentsBefore.get(id) === (node.parent && idOf.get(node.parent)) ? [key] : [];
+    }),
+  );
+
+  for (const [key, node] of Object.entries(before.nodes)) {
+    if (wanted.has(key)) continue;
+    const id = idOf.get(key);
+    if (id === undefined) continue;
+    page.remove(id);
+    idOf.delete(key);
+    changes.removed.push(said(node));
+  }
+
+  /** The nearest Platform that is on the page. */
+  const standing = (node: ImportedNode): string | undefined => {
+    let at = node.parent;
+    while (at !== undefined && !idOf.has(at)) at = wanted.get(at)?.parent;
+    return at;
+  };
+  for (const node of infrastructure.nodes) {
+    const { key, type, label, icon } = node;
+    const recorded = before.nodes[key];
+    const entry = { type, label, ...(icon && { icon }) };
+    const line = lineOf(key);
+    if (recorded && !line) {
+      nodes[key] = { id: recorded.id, ...entry, ...(node.parent && { parent: node.parent }), deleted: true };
+      changes.kept.push(said(node));
+      continue;
+    }
+    const parent = standing(node);
+    if (recorded && line) {
+      let isChanged = false;
+      if (line.label === asLabel(recorded.label) && recorded.label !== label) {
+        line.label = asLabel(label);
+        isChanged = true;
+      }
+      if (line.type === recorded.type && recorded.type !== type) {
+        line.type = type;
+        const others = splitAttributes(line.attributes ?? "").filter(
+          (one) => one && !(recorded.icon && one === iconAttribute(recorded.icon)),
+        );
+        line.attributes = [...others, ...(icon ? [iconAttribute(icon)] : [])].join(", ") || undefined;
+        isChanged = true;
+      }
+      if (unmoved.has(key) && page.parents().get(line.id) !== (parent && idOf.get(parent))) {
+        page.move(line, lineOf(parent));
+        isChanged = true;
+      }
+      if (isChanged) changes.changed.push(said(node));
+      nodes[key] = { id: line.id, ...entry, ...(parent && { parent }) };
+      continue;
+    }
+    const id = freeId(node.idHint);
+    const beside = node.rightOf === undefined ? undefined : idOf.get(node.rightOf);
+    const isBeside = beside !== undefined && page.parents().get(beside) === (parent && idOf.get(parent));
+    const attributes = [
+      ...(icon ? [iconAttribute(icon)] : []),
+      ...(isBeside ? [`right-of: ${beside}`, "gap: 12"] : []),
+    ];
+    const made: NodeLine = {
+      kind: "node",
+      indent: "",
+      type,
+      id,
+      label: asLabel(label),
+      attributes: attributes.join(", ") || undefined,
+      opens: false,
+      comment: "",
+    };
+    page.insert([made], lineOf(parent));
+    idOf.set(key, id);
+    nodes[key] = { id, ...entry, ...(parent && { parent }) };
+    if (existing) changes.added.push(said(node));
+  }
+
+  const wantedLinks = new Set(infrastructure.links.map((link) => link.key));
+  for (const [key, link] of Object.entries(before.links)) {
+    if (wantedLinks.has(key) || link.deleted) continue;
+    const line = page.link(link.id);
+    if (line) page.lines.splice(page.lines.indexOf(line), 1);
+  }
+  for (const { key, from, to, operator, label } of infrastructure.links) {
+    const [start, end] = [idOf.get(from), idOf.get(to)];
+    const recorded = before.links[key];
+    const entry = { operator, ...(label !== undefined && { label }) };
+    const line = recorded && page.link(recorded.id);
+    if (recorded && line && start && end) {
+      const same = recorded.operator === operator && recorded.label === label;
+      const direction = line.from === start ? [start, end] : [end, start];
+      // Only a line that is just as it was written is written again.
+      if (!same && line.text.trim() === linkText(recorded.id, direction[0]!, direction[1]!, recorded)) {
+        line.text = linkText(recorded.id, start, end, entry);
+        changes.changed.push(`${start} ${operator} ${end}`);
+      }
+      links[key] = { id: recorded.id, ...entry };
+    } else if (recorded || !start || !end) {
+      links[key] = { id: recorded?.id ?? freeId(`link-${start ?? "gone"}-${end ?? "gone"}`), ...entry, deleted: true };
+    } else {
+      const id = freeId(`link-${start}-${end}`);
+      page.addLink({ kind: "link", text: linkText(id, start, end, entry), from: start, to: end, id });
+      links[key] = { id, ...entry };
+      if (existing) changes.added.push(`${start} ${operator} ${end}`);
+    }
+  }
+
+  // An update that changes nothing leaves the file as it was, down to its last blank line.
+  const source = page.toString();
+  const isSame = existing && source.trimEnd() === existing.source.trimEnd();
+  return { source: isSame ? existing.source : source, record: { ...emptyRecord(), nodes, links }, changes };
+};
