@@ -8,6 +8,8 @@ Turns infrastructure code into [Mariner](https://github.com/IORoot/mariner.js) d
 
 It never deploys anything, uses credentials or goes online.
 
+The [documentation](https://ioroot.github.io/mariner-importer/) has quick starts, a tutorial and a page for each kind of import.
+
 ## Use
 
 Needs Node 22.18 or later and pnpm. Charts also need `helm`, and overlays `kubectl`.
