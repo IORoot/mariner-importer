@@ -80,6 +80,7 @@ export default defineConfig({
           { text: 'Container images', link: '/reference/container-images' },
         ],
       },
+      { text: 'Changelog', items: [{ text: 'What changed', link: '/changelog' }] },
     ],
     socialLinks: [{ icon: 'github', link: 'https://github.com/IORoot/mariner-importer' }],
   },
