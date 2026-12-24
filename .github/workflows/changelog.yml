@@ -33,7 +33,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # Another push may land first, so start again from what is there then.
-          for try in 1 2 3; do
+          for _ in 1 2 3; do
             node scripts/changelog.mjs fill "$BEFORE" "$AFTER"
             if git diff --quiet -- CHANGELOG.md; then exit 0; fi
             git commit -m "Update the changelog" -- CHANGELOG.md
