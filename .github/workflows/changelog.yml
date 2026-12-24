@@ -1,0 +1,14 @@
+name: Changelog
+
+# Adds the commits of a push to CHANGELOG.md, if the push left it as it was.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  changelog:
+    uses: IORoot/mariner.js/.github/workflows/changelog.yml@main
