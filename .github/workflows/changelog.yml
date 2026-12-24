@@ -1,0 +1,44 @@
+name: Changelog
+
+# Adds the commits of a push to CHANGELOG.md, if the push left it as it was.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  fill:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: node --test scripts/changelog.check.mjs
+
+      # A push made with the built-in token starts no workflows, so this can't set itself off.
+      - name: Add what is missing
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Another push may land first, so start again from what is there then.
+          for _ in 1 2 3; do
+            node scripts/changelog.mjs fill "$BEFORE" "$AFTER"
+            if git diff --quiet -- CHANGELOG.md; then exit 0; fi
+            git commit -m "Update the changelog" -- CHANGELOG.md
+            if git push origin HEAD:main; then exit 0; fi
+            git fetch origin main
+            git reset --hard origin/main
+          done
+          exit 1
