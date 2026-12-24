@@ -9,7 +9,7 @@ The checks run the importer itself, so keep a checkout of `main` beside this one
 | `npm ci` | Installs |
 | `npm run dev` | Shows the site while you write |
 | `npm run examples` | Runs every import the docs show, and saves what it gives in `examples/out/` |
-| `npm run pictures` | Draws the diagrams that have changed, in headless Chrome |
+| `npm run pictures` | Draws the diagrams that have changed, or all of them after a `mariner-js` upgrade, in headless Chrome |
 | `npm run build && npm run check` | Builds the site and checks it against the importer |
 
 The commands, summaries and diagrams in the pages are never typed in: add a run to `checks/runs.mjs`, then include what it saves.

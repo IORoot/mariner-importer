@@ -1,8 +1,7 @@
 /** Checks the built site against the importer: links, options, commands, exports, messages and pictures. */
-import { createHash } from 'node:crypto';
 import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { docs, exported, importer, options, source } from './importer.mjs';
+import { docs, exported, importer, options, pictureHash, source } from './importer.mjs';
 
 const problems = [];
 const need = (isRight, problem) => isRight || problems.push(problem);
@@ -75,8 +74,7 @@ const pictures = JSON.parse(read('public/images/pictures.json'));
 for (const [path, text] of pages)
   for (const [, words, name] of text.matchAll(/!\[([^\]]*)\]\(\/images\/([\w-]+)\.png\)/g)) {
     need(words, `${path}: the picture ${name} has no description`);
-    const hash = createHash('sha256').update(read(`examples/out/${name}.mariner`)).digest('hex').slice(0, 16);
-    need(pictures[name] === hash, `${name}.png is out of date: run \`npm run pictures\``);
+    need(pictures[name] === pictureHash(read(`examples/out/${name}.mariner`)), `${name}.png is out of date: run \`npm run pictures\``);
   }
 
 // Everything the pages include from examples/out is there.

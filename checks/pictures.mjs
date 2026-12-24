@@ -1,14 +1,15 @@
 /**
- * Draws the diagrams the docs show as pictures, in headless Chrome. Only those whose Source has changed are drawn.
+ * Draws the diagrams the docs show as pictures, in headless Chrome. Only those whose Source has changed are drawn,
+ * or all of them after an upgrade of mariner-js.
  * Set CHROME to its path if it isn't in the Playwright cache. The icons are loaded from cdn.simpleicons.org.
  */
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { existsSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build } from 'esbuild';
+import { pictureHash } from './importer.mjs';
 
 const docs = join(import.meta.dirname, '..');
 const images = join(docs, 'public/images');
@@ -19,7 +20,7 @@ const wanted = new Set(
   pages.flatMap((page) => [...readFileSync(join(docs, page), 'utf8').matchAll(/\/images\/([\w-]+)\.png/g)].map((m) => m[1])));
 const jobs = [...wanted].sort().map((name) => {
   const source = readFileSync(join(docs, 'examples/out', `${name}.mariner`), 'utf8');
-  return { name, source, hash: createHash('sha256').update(source).digest('hex').slice(0, 16) };
+  return { name, source, hash: pictureHash(source) };
 });
 const stale = jobs.filter(({ name, hash }) => known[name] !== hash || !existsSync(join(images, `${name}.png`)));
 if (!stale.length) {

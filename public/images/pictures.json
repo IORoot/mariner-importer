@@ -1,15 +1,15 @@
 {
-  "compose": "5cb7d4f2555bb54b",
-  "compose-stacks": "b711cd80de5c5b87",
-  "first-terraform": "4bbe5cd07f4a7f08",
-  "helm-values": "b6ec5503aca8e972",
-  "kubernetes": "39656e7c411c9dc1",
-  "kubernetes-all": "ad9cdd5f1a3c416c",
-  "kustomize": "6d5332097836e71f",
-  "terraform": "b055f423e0d78c79",
-  "terraform-all-links": "a458405c3accb896",
-  "terraform-environments": "943a462a3181366d",
-  "tutorial-1": "182ee1a34f86c272",
-  "tutorial-2": "8e262a5ed0463be2",
-  "tutorial-edited": "4eebd727d7a98dc2"
+  "compose": "e3ad9a6bedebc331",
+  "compose-stacks": "edf0a7d4732d8bdc",
+  "first-terraform": "76bcf6694cdca016",
+  "helm-values": "f58bfb340e62c1b9",
+  "kubernetes": "c90f0e67dc04bc4b",
+  "kubernetes-all": "8260edd183b8af86",
+  "kustomize": "0fce453ec8987d8b",
+  "terraform": "a50c6ea9be390885",
+  "terraform-all-links": "ac75e31b2d26c53d",
+  "terraform-environments": "49285d351f8bd0e2",
+  "tutorial-1": "81c5f31753831ce1",
+  "tutorial-2": "eef02db85a22eebf",
+  "tutorial-edited": "a2041dd8dccb1998"
 }
