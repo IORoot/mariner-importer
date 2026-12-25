@@ -45,7 +45,7 @@ jobs:
   publish:
     needs: build
     # Skipped until GitHub Pages is turned on for the repository.
-    if: github.event_name == 'push' && github.event.repository.has_pages
+    if: github.event_name != 'pull_request' && github.event.repository.has_pages
     runs-on: ubuntu-latest
     permissions:
       pages: write
