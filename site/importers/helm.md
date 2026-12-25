@@ -4,7 +4,7 @@ Draws what a chart would install, with the values you choose.
 
 <<< @/examples/out/helm-values.sh
 
-![Users reach an ingress, which sends to four copies of web, which uses a database and a cache](/images/helm-values.png)
+<Diagram name="helm-values" label="Users reach an ingress, which sends to four copies of web, which uses a database and a cache" />
 
 :::: details The chart for this diagram
 ::: code-group

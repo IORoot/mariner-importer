@@ -4,7 +4,7 @@ Draws the workloads in a folder of manifests, in their namespaces, with the ways
 
 <<< @/examples/out/kubernetes.sh
 
-![Users reach an ingress called shop.example.com, which sends to web and api. The API uses a database and a cache](/images/kubernetes.png)
+<Diagram name="kubernetes" label="Users reach an ingress called shop.example.com, which sends to web and api. The API uses a database and a cache" />
 
 :::: details The manifests for this diagram
 ::: code-group
@@ -74,7 +74,7 @@ Draws the resources that are normally left out, as rectangles, and every link.
 
 <<< @/examples/out/kubernetes-all.sh
 
-![The same diagram, with a ConfigMap, a Secret and an autoscaler joined to the API](/images/kubernetes-all.png)
+<Diagram name="kubernetes-all" label="The same diagram, with a ConfigMap, a Secret and an autoscaler joined to the API" />
 
 Each ConfigMap and Secret is joined to the workloads that use it. That is a good way to see who shares what. The contents of a Secret are never read.
 

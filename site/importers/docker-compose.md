@@ -4,7 +4,7 @@ Draws the services of a Compose project on their networks, with their volumes, j
 
 <<< @/examples/out/compose.sh
 
-![A web server and an API on a network called front, and a worker, a database, a cache and a telemetry collector on one called back](/images/compose.png)
+<Diagram name="compose" label="A web server and an API on a network called front, and a worker, a database, a cache and a telemetry collector on one called back" />
 
 :::: details The Compose file for this diagram
 ::: code-group
@@ -134,7 +134,7 @@ Variables such as `${WEB_PORT}` are filled in from the `.env` file beside the Co
 
 <<< @/examples/out/compose-stacks.sh
 
-![Two zones, blog and proxy. Users reach the proxy, and the blog is joined to it](/images/compose-stacks.png)
+<Diagram name="compose-stacks" label="Two zones, blog and proxy. Users reach the proxy, and the blog is joined to it" />
 
 :::: details The two Compose files
 ::: code-group

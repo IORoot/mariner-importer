@@ -43,7 +43,7 @@ There are now two new files: the diagram, and `shop.mariner.import.json` beside 
 
 Open the [Mariner playground](https://ioroot.github.io/mariner-docs/playground/), start a new diagram, and paste in the text of `shop.mariner`.
 
-![The imported shop: users, web, api, db and a volume called orders](/images/tutorial-1.png)
+<Diagram name="tutorial-1" label="The imported shop: users, web, api, db and a volume called orders" />
 
 ## 5. Make it yours
 
@@ -60,7 +60,7 @@ Open `shop.mariner` in an editor and make four changes. Leave the rest as it is.
 
 You can make the same changes on screen in the playground, and copy the text back into the file.
 
-![The same diagram with a red Orders API, and a link from it to a mail provider](/images/tutorial-edited.png)
+<Diagram name="tutorial-edited" label="The same diagram with a red Orders API, and a link from it to a mail provider" />
 
 ## 6. Change the project
 
@@ -84,7 +84,7 @@ Run the command from step 3 again:
 
 <<< @/examples/out/tutorial-2.mariner{mariner}
 
-![The updated diagram: the cache is new, and the red Orders API, the customers and the mail provider are still there](/images/tutorial-2.png)
+<Diagram name="tutorial-2" label="The updated diagram: the cache is new, and the red Orders API, the customers and the mail provider are still there" />
 
 Look at what happened:
 

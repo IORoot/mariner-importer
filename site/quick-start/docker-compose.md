@@ -30,7 +30,7 @@ Two files. `shop.mariner` is the diagram, as text:
 
 Open the [Mariner playground](https://ioroot.github.io/mariner-docs/playground/), start a new diagram, and paste in the text of `shop.mariner`.
 
-![Users reach a web proxy, which calls an API, which uses a database with a volume](/images/tutorial-1.png)
+<Diagram name="tutorial-1" label="Users reach a web proxy, which calls an API, which uses a database with a volume" />
 
 ## Update it
 

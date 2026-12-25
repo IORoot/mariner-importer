@@ -1,7 +1,8 @@
-/** Checks the built site against the importer: links, options, commands, exports, messages and pictures. */
+/** Checks the built site against the importer: links, options, commands, exports, messages and diagrams. */
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { docs, exported, importer, options, pictureHash, source } from './importer.mjs';
+import { parse } from 'mariner-js';
+import { docs, exported, importer, options, source } from './importer.mjs';
 
 const problems = [];
 const need = (isRight, problem) => isRight || problems.push(problem);
@@ -74,12 +75,11 @@ for (const [path, text] of pages)
   for (const [, code] of text.matchAll(/`((?:src|test)\/[^`]*)`/g))
     need(existsSync(join(importer, code)), `${path}: the importer has no ${code}`);
 
-// Every picture is of the diagram as it is now, and says what it shows.
-const pictures = JSON.parse(read('public/images/pictures.json'));
+// Every diagram a page draws is saved, parses, and says what it shows.
 for (const [path, text] of pages)
-  for (const [, words, name] of text.matchAll(/!\[([^\]]*)\]\(\/images\/([\w-]+)\.png\)/g)) {
-    need(words, `${path}: the picture ${name} has no description`);
-    need(pictures[name] === pictureHash(read(`examples/out/${name}.mariner`)), `${name}.png is out of date: run \`npm run pictures\``);
+  for (const [, name, words] of text.matchAll(/<Diagram name="([\w-]+)" label="([^"]*)"/g)) {
+    need(words, `${path}: the diagram ${name} has no description`);
+    await parse(read(`examples/out/${name}.mariner`)).catch((error) => need(false, `${path}: ${name}.mariner: ${error.message}`));
   }
 
 // Everything the pages include from examples/out is there.

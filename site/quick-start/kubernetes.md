@@ -38,7 +38,7 @@ Two files. `shop.mariner` is the diagram, as text:
 
 Open the [Mariner playground](https://ioroot.github.io/mariner-docs/playground/), start a new diagram, and paste in the text of `shop.mariner`.
 
-![Users reach an ingress, which sends to a web server and an API, which use a database and a cache](/images/kubernetes.png)
+<Diagram name="kubernetes" label="Users reach an ingress, which sends to a web server and an API, which use a database and a cache" />
 
 ## Update it
 

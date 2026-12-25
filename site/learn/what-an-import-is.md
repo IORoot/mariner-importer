@@ -39,7 +39,7 @@ You don't have to list them. The importer looks through the folder and draws eve
 
 <<< @/examples/out/terraform-environments.sh
 
-![Two zones, network and shop, with a link between the network in each](/images/terraform-environments.png)
+<Diagram name="terraform-environments" label="Two zones, network and shop, with a link between the network in each" />
 
 Two roots are joined only where the code makes it certain that one uses something in the other. Here the shop reads the network's Terraform state.
 

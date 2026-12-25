@@ -1,5 +1,4 @@
 /** Where the importer that the docs are checked against is: the repository the site is in, at `main`. */
-import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -27,7 +26,3 @@ export const options = () => {
   return new Map([...all.matchAll(/^\s*"?([\w-]+)"?: \{ type: "(\w+)"(?:, short: "(\w)")?/gm)]
     .map(([, name, type, short]) => [name, { takesValue: type === 'string', short, only: only[name] }]));
 };
-
-const mariner = JSON.parse(readFileSync(join(docs, 'node_modules/mariner-js/package.json'), 'utf8')).version;
-/** What a picture was drawn from: the diagram's Source, and the version of mariner-js that drew it. */
-export const pictureHash = (source) => createHash('sha256').update(mariner).update(source).digest('hex').slice(0, 16);

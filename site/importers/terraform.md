@@ -4,7 +4,7 @@ Draws the Azure resources in a folder of Terraform, nested by subscription, reso
 
 <<< @/examples/out/terraform.sh
 
-![A subscription holding a resource group, which holds a network with three subnets, a key vault, a DNS zone, a search service and a storage account](/images/terraform.png)
+<Diagram name="terraform" label="A subscription holding a resource group, which holds a network with three subnets, a key vault, a DNS zone, a search service and a storage account" />
 
 :::: details The Terraform for this diagram
 ::: code-group
@@ -105,7 +105,7 @@ Draws the [hidden links](/learn/what-is-drawn#hidden-links): permissions, securi
 
 <<< @/examples/out/terraform-all-links.sh
 
-![The same diagram, with links to the key vault and the private DNS zone as well](/images/terraform-all-links.png)
+<Diagram name="terraform-all-links" label="The same diagram, with links to the key vault and the private DNS zone as well" />
 
 A permission link is labelled with its role, such as `Key Vault Secrets User`. It is worth it for a small root, or for a diagram about access. In a large one these links outnumber the rest.
 
@@ -159,7 +159,7 @@ A module that isn't on disk gives a warning. Run `terraform init` in the root to
 
 <<< @/examples/out/terraform-environments.sh
 
-![Two zones, network and shop, with a peering link between the network in each](/images/terraform-environments.png)
+<Diagram name="terraform-environments" label="Two zones, network and shop, with a peering link between the network in each" />
 
 Something in one root is joined to something in another when:
 
