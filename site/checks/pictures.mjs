@@ -51,7 +51,7 @@ await new Promise((done) => server.once('listening', done));
 
 const profile = mkdtempSync(join(tmpdir(), 'mariner-pictures-'));
 const browser = spawn(chrome, ['--headless', '--remote-debugging-port=0', '--use-angle=default',
-  '--enable-unsafe-swiftshader', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
+  '--enable-unsafe-swiftshader', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore', detached: true });
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 try {
   const portFile = join(profile, 'DevToolsActivePort');
@@ -85,9 +85,15 @@ try {
   const kept = Object.fromEntries(jobs.map(({ name }) => [name, known[name]]));
   writeFileSync(list, `${JSON.stringify(kept, null, 2)}\n`);
 } finally {
+  // Chrome's helper processes outlive the main one and keep writing to the profile, so stop the whole group.
   const gone = new Promise((done) => browser.once('exit', done));
-  browser.kill();
+  try { process.kill(-browser.pid, 'SIGKILL'); } catch {} // Already gone.
   await Promise.race([gone, sleep(5000)]);
   server.close();
-  rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  // A temp profile still busy here must not fail the job: the drawings are already written.
+  try {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch (error) {
+    console.warn(`Could not remove ${profile}: ${error.message}`);
+  }
 }
