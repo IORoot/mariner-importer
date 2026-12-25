@@ -1,0 +1,90 @@
+name: Update mariner-js
+
+# Started by a mariner.js release (repository_dispatch), or by hand with a version. Sets mariner-js to
+# that exact version, runs this repo's checks, and merges the update only if they all pass. If a check
+# fails, the pull request stays open with the failing run.
+# Design: IORoot/mariner.js docs/superpowers/specs/2026-12-25-release-fanout-design.md
+
+on:
+  repository_dispatch:
+    types: [mariner-release]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The mariner-js version to update to, e.g. 0.5.1"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-mariner-js
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Work out the version
+        id: version
+        env:
+          FROM_RELEASE: ${{ github.event.client_payload.version }}
+          FROM_HAND: ${{ inputs.version }}
+        run: |
+          V="${FROM_RELEASE:-$FROM_HAND}"
+          if ! echo "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then echo "$V is not a version such as 0.5.1."; exit 1; fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "branch=mariner-js-$V" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.31.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Set mariner-js to the version
+        env:
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          sed -i "s/\"mariner-js\": \"[^\"]*\"/\"mariner-js\": \"$V\"/" package.json && pnpm install --lockfile-only
+
+      - name: Stop if nothing changed
+        id: changed
+        run: |
+          if git diff --quiet; then echo "changed=false" >> "$GITHUB_OUTPUT"; echo "Already on this version."; else echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Open the pull request
+        if: steps.changed.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.version.outputs.version }}
+          BRANCH: ${{ steps.version.outputs.branch }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add package.json pnpm-lock.yaml
+          git commit -m "Update mariner-js to $V"
+          git push -f origin "HEAD:refs/heads/$BRANCH"
+          gh pr view "$BRANCH" >/dev/null 2>&1 || gh pr create --base main --head "$BRANCH" --title "Update mariner-js to $V" --body "Sets mariner-js to $V, the release from IORoot/mariner.js. Opened by the update workflow, which merges it once the checks pass."
+
+      - name: Checks
+        if: steps.changed.outputs.changed == 'true'
+        run: pnpm typecheck && pnpm format:check && pnpm test
+
+      - name: Merge once the checks pass
+        if: steps.changed.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.version.outputs.branch }}
+        run: gh pr merge "$BRANCH" --squash --delete-branch

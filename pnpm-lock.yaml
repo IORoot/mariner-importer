@@ -12,8 +12,8 @@ importers:
         specifier: ^0.25.3
         version: 0.25.3
       mariner-js:
-        specifier: ^0.4.1
-        version: 0.4.1
+        specifier: 0.5.0
+        version: 0.5.0
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
@@ -519,8 +519,8 @@ packages:
   magic-string@1.5.3:
     resolution: {integrity: sha512-0sEF9Kk18C0lziFk/Dkn8b3q4pCSNp19gNJeWY1FfjMFAjIgq/PgGCq9qzwoTRSVNRkR+lNG0lM7wnsncgmB1w==}
 
-  mariner-js@0.4.1:
-    resolution: {integrity: sha512-q8cp5UnlyWR5qJ5VPkizhnjFmiB++apAO9XUByigvycmeZ4D7DVu6QEBDzNH3cmNMqHc/MEpXsCDEM+3FXWnrg==}
+  mariner-js@0.5.0:
+    resolution: {integrity: sha512-B4VBqK34uF4OMQeAbH9Z4i+p42JOi84cvYEJAHvw3A5gASRC2O1MeDeaE63NCqZVKxmFy33j25WDKtISetqkrg==}
     engines: {node: '>=22.18'}
 
   markdown-it@15.2.1:
@@ -1002,7 +1002,7 @@ snapshots:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  mariner-js@0.4.1:
+  mariner-js@0.5.0:
     dependencies:
       dompurify: 3.5.2
       effect: 4.2.2
