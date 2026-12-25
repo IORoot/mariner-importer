@@ -1,8 +1,9 @@
 name: Update mariner-js
 
 # Started by a mariner.js release (repository_dispatch), or by hand with a version. Sets mariner-js to
-# that exact version, runs this repo's checks, and merges the update only if they all pass. If a check
-# fails, the pull request stays open with the failing run.
+# that exact version in the importer and in its docs site (site/), redraws the docs pictures, runs the
+# checks of both, and merges the update only if they all pass. If a check fails, the pull request stays
+# open with the failing run.
 # Design: IORoot/mariner.js docs/superpowers/specs/2026-12-25-release-fanout-design.md
 
 on:
@@ -49,26 +50,35 @@ jobs:
           node-version: 22
           cache: pnpm
 
-      - name: Install
-        run: pnpm install --frozen-lockfile
-
       - name: Set mariner-js to the version
         env:
           V: ${{ steps.version.outputs.version }}
         run: |
-          sed -i "s/\"mariner-js\": \"[^\"]*\"/\"mariner-js\": \"$V\"/" package.json && pnpm install --lockfile-only
+          sed -i "s/\"mariner-js\": \"[^\"]*\"/\"mariner-js\": \"$V\"/" package.json site/package.json
+          pnpm install --lockfile-only
+          (cd site && npm install --package-lock-only --ignore-scripts)
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
 
       - name: Stop if nothing changed
         id: changed
         env:
           V: ${{ steps.version.outputs.version }}
         run: |
-          if git diff --quiet -- package.json; then
+          if git diff --quiet -- package.json site/package.json; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "mariner-js is already $V in this repo, so there was nothing to update." | tee -a "$GITHUB_STEP_SUMMARY"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Redraw the docs pictures
+        if: steps.changed.outputs.changed == 'true'
+        working-directory: site
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: npm ci && npm run pictures
 
       - name: Open the pull request
         id: open
@@ -81,7 +91,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$BRANCH"
-          git add package.json pnpm-lock.yaml
+          git add package.json pnpm-lock.yaml site/package.json site/package-lock.json site/public/images
           git commit -m "Update mariner-js to $V"
           git push -f origin "HEAD:refs/heads/$BRANCH"
           # Only an open pull request counts: a merged one from an earlier run has the same branch name.
@@ -93,6 +103,11 @@ jobs:
       - name: Checks
         if: steps.changed.outputs.changed == 'true'
         run: pnpm typecheck && pnpm format:check && pnpm test
+
+      - name: Docs checks
+        if: steps.changed.outputs.changed == 'true'
+        working-directory: site
+        run: npm run check && npm run build
 
       - name: Merge once the checks pass
         if: steps.changed.outputs.changed == 'true'
