@@ -9,7 +9,6 @@ const base = '/mariner-importer/';
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 const marinerJs = pkg.dependencies?.['mariner-js'] ?? pkg.devDependencies['mariner-js'];
 const versions = `Importer ${pkg.version} · Mariner.js ${marinerJs}`;
-const pill = 'margin-left:8px;padding:1px 8px;border:1px solid var(--vp-c-divider);border-radius:999px;font-size:11px;font-weight:500;white-space:nowrap;color:var(--vp-c-text-2)';
 
 export default defineConfig({
   base,
@@ -20,12 +19,13 @@ export default defineConfig({
   lastUpdated: true,
   appearance: 'dark',
   head: [
+    ['style', {}, '.versions{display:block;width:max-content;padding:0 7px;border:1px solid var(--vp-c-divider);border-radius:999px;font-size:10px;line-height:14px;font-weight:500;color:var(--vp-c-text-2)}'],
     ['link', { rel: 'icon', href: `${base}favicon.svg`, type: 'image/svg+xml' }],
     ['link', { rel: 'icon', href: `${base}favicon-32.png`, type: 'image/png', sizes: '32x32' }],
   ],
   markdown: { languages: [mariner], languageAlias: { dotenv: 'ini' } },
   themeConfig: {
-    siteTitle: `Mariner importer <span style="${pill}">${versions}</span>`,
+    siteTitle: `Mariner importer <span class="versions">${versions}</span>`,
     logo: { light: '/logo.svg', dark: '/logo-dark.svg', alt: '' },
     search: { provider: 'local' },
     outline: [2, 3],
