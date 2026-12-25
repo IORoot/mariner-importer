@@ -60,8 +60,15 @@ jobs:
 
       - name: Stop if nothing changed
         id: changed
+        env:
+          V: ${{ steps.version.outputs.version }}
         run: |
-          if git diff --quiet -- package.json; then echo "changed=false" >> "$GITHUB_OUTPUT"; echo "Already on this version."; else echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+          if git diff --quiet -- package.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "mariner-js is already $V in this repo, so there was nothing to update." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Open the pull request
         id: open
