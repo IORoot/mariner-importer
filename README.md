@@ -1,6 +1,6 @@
 # Mariner importer
 
-![Importer 0.1.0](https://img.shields.io/badge/Importer-0.1.0-555) ![Mariner.js 0.5.3](https://img.shields.io/badge/Mariner.js-0.5.3-e03a2f) <!-- versions -->
+![Importer 0.1.0](https://img.shields.io/badge/Importer-0.1.0-555) ![Mariner.js 0.5.4](https://img.shields.io/badge/Mariner.js-0.5.4-e03a2f) <!-- versions -->
 
 Turns infrastructure code into [Mariner](https://github.com/IORoot/mariner.js) diagrams, and keeps them up to date. It reads:
 
