@@ -2,11 +2,15 @@
 
 ## Unreleased
 
+Built with Mariner.js 0.5.2.
+
 ### Changes
 
 - Set mariner-js to 0.5.0 and add the update workflow.
 
 ## 0.1.0 (2026-12-24)
+
+Built with Mariner.js 0.4.1.
 
 The first version: diagrams from Terraform, Docker Compose and Kubernetes.
 

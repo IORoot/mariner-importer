@@ -17,7 +17,7 @@
   "scripts": {
     "import": "node src/cli.ts",
     "samples": "node scripts/samples.ts",
-    "test": "vitest run",
+    "test": "node scripts/mariner-version.mjs check && vitest run",
     "typecheck": "tsc -p tsconfig.json",
     "format": "biome format --write .",
     "format:check": "biome format ."

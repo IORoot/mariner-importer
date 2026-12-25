@@ -35,8 +35,9 @@ jobs:
           # Another push may land first, so start again from what is there then.
           for _ in 1 2 3; do
             node scripts/changelog.mjs fill "$BEFORE" "$AFTER"
-            if git diff --quiet -- CHANGELOG.md; then exit 0; fi
-            git commit -m "Update the changelog" -- CHANGELOG.md
+            node scripts/mariner-version.mjs write
+            if git diff --quiet -- CHANGELOG.md README.md; then exit 0; fi
+            git commit -m "Update the changelog" -- CHANGELOG.md README.md
             if git push origin HEAD:main; then exit 0; fi
             git fetch origin main
             git reset --hard origin/main
