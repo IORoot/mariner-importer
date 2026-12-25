@@ -17,6 +17,7 @@ on:
         type: string
 
 permissions:
+  actions: write
   contents: write
   pull-requests: write
 
@@ -115,3 +116,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ steps.open.outputs.pr }}
         run: gh pr merge "$PR" --squash --delete-branch
+
+      # A merge made with this run's token does not start the push-triggered docs build, so start it here.
+      - name: Publish the docs site
+        if: steps.changed.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run docs.yml --ref main
