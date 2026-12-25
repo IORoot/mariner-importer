@@ -2,10 +2,11 @@
 
 ## Unreleased
 
-Built with Mariner.js 0.5.2.
+Built with Mariner.js 0.5.3.
 
 ### Changes
 
+- Updates Mariner.js to 0.5.3.
 - Set mariner-js to 0.5.0 and add the update workflow.
 
 ## 0.1.0 (2026-12-24)
