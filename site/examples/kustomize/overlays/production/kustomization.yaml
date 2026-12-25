@@ -1,0 +1,7 @@
+namespace: shop
+resources:
+  - ../../base
+  - ingress.yaml
+replicas:
+  - name: web
+    count: 4

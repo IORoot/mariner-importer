@@ -1,0 +1,4 @@
+9 nodes and 1 links.
+Not drawn:
+  azurerm_virtual_network_peering ×1
+Wrote environments.mariner

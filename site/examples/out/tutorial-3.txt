@@ -1,0 +1,5 @@
+7 nodes and 4 links.
+Nothing has changed.
+Still left out, as you deleted them:
+  orders
+Updated shop.mariner

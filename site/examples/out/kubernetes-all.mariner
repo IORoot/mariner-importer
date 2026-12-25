@@ -1,0 +1,27 @@
+%% Made by mariner-importer. Import again to update it: your own changes are kept.
+cloud users "Users"
+cluster cluster "Kubernetes cluster" {
+  zone namespace-shop "shop" {
+    container api "api ×N"
+    database db "db" [icon: https://cdn.simpleicons.org/postgresql on top]
+    cache cache "cache" [icon: https://cdn.simpleicons.org/redis on top]
+    database backup "backup" [icon: https://cdn.simpleicons.org/postgresql on top]
+    proxy web "web ×2" [icon: https://cdn.simpleicons.org/nginx on top]
+    load-balancer ingress-shop "shop.example.com"
+    nas volume-db-orders "orders"
+    rectangle configmap-api "api\nConfig map"
+    rectangle secret-api "api\nSecret"
+    rectangle horizontalpodautoscaler-api "api\nHorizontal pod autoscaler"
+  }
+}
+
+users --> ingress-shop [id: link-users-ingress-shop]
+ingress-shop --> web : "web :80" [id: link-ingress-shop-web]
+ingress-shop --> api : "api :8080" [id: link-ingress-shop-api]
+api --> db [id: link-api-db]
+api --> cache [id: link-api-cache]
+db --- volume-db-orders [id: link-db-volume-db-orders]
+backup --> db [id: link-backup-db]
+horizontalpodautoscaler-api --- api [id: link-horizontalpodautoscaler-api-api]
+api --- configmap-api [id: link-api-configmap-api]
+api --- secret-api [id: link-api-secret-api]

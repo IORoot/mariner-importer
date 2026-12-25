@@ -1,0 +1,2 @@
+7 nodes and 4 links.
+Wrote shop.mariner

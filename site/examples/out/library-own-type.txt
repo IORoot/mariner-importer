@@ -1,0 +1,8 @@
+%% Made by mariner-importer. Import again to update it: your own changes are kept.
+zone office "Office" {
+  nas backups "Backups"
+  server pi "Raspberry Pi"
+}
+
+pi --> backups : nightly [id: link-pi-backups]
+

@@ -1,0 +1,121 @@
+# Command
+
+```txt
+mariner-import <terraform|compose|kubernetes> <folder> [options]
+```
+
+Reads a folder of infrastructure code and writes a diagram of it. If the diagram exists, it is [updated](/learn/keeping-up-to-date#update). [Install](/quick-start/install) says how to get the command.
+
+The first word is the [import type](/learn/what-an-import-is#import). The second is the folder. `compose` and `kubernetes` also take a single file.
+
+Options can go anywhere after the command. Write a value after a space or an equals sign: `--root shop` or `--root=shop`.
+
+## All options
+
+| Option | For | Repeatable |
+|---|---|---|
+| [`-o`, `--output <file>`](#output) | every import type | |
+| [`--root <folder>`](#root) | every import type | ✓ |
+| [`--all-links`](#all-links) | every import type | |
+| [`--all`](#all) | every import type | |
+| [`--dry-run`](#dry-run) | every import type | |
+| [`--force`](#force) | every import type | |
+| [`-h`, `--help`](#help) | | |
+| [`--var-file <file>`](/importers/terraform#var-file) | `terraform` | ✓ |
+| [`--var <name=value>`](/importers/terraform#var) | `terraform` | ✓ |
+| [`-f`, `--file <file>`](/importers/docker-compose#file) | `compose` | ✓ |
+| [`--profile <name>`](/importers/docker-compose#profile) | `compose` | ✓ |
+| [`--values <file>`](/importers/helm#values) | `kubernetes`, for charts | ✓ |
+| [`--set <name=value>`](/importers/helm#set) | `kubernetes`, for charts | ✓ |
+| [`--namespace <name>`](/importers/kubernetes#namespace) | `kubernetes` | |
+
+## Options for every import type {#every-import-type}
+
+### `--output` {#output}
+
+The diagram to create or update. The short form is `-o`. The path is from the folder you are in, and its folder has to exist.
+
+```sh
+mariner-import compose ./app -o docs/app.mariner
+```
+
+The [import record](/learn/keeping-up-to-date#import-record) is written beside it, as `docs/app.mariner.import.json`.
+
+Without `--output`, the diagram is printed and nothing is saved. That is a way to look at what an import gives, or to pass it on:
+
+```sh
+mariner-import compose ./app > once.mariner
+```
+
+A diagram saved like that has no import record, so it can't be updated.
+
+### `--root` {#root}
+
+Imports only this [root](/learn/what-an-import-is#root). Give it again for each one you want.
+
+```sh
+mariner-import terraform ./infra --root network --root apps/shop -o shop.mariner
+```
+
+The path is from the folder being imported, as the summary and the diagram show it. For `kubernetes` it can also be a single file.
+
+Use the same roots each time you update a diagram. A root that you stop naming [is removed](/learn/keeping-up-to-date#one-import).
+
+`--root` is also how to import a folder that is skipped when the importer looks for roots by itself, such as one called `examples`.
+
+It can't be used with [`--file`](/importers/docker-compose#file), or when a single Compose file is imported.
+
+### `--all-links` {#all-links}
+
+Draws the [hidden links](/learn/what-is-drawn#hidden-links). What they are depends on the import type: [Terraform](/importers/terraform#all-links), [Docker Compose](/importers/docker-compose#all-links), [Kubernetes](/importers/kubernetes#all-links).
+
+### `--all` {#all}
+
+Draws everything the importer can read, including the [plumbing](/learn/what-is-drawn#plumbing). It includes `--all-links`. What is added depends on the import type: [Terraform](/importers/terraform#all), [Docker Compose](/importers/docker-compose#all), [Kubernetes](/importers/kubernetes#all).
+
+### `--dry-run` {#dry-run}
+
+Reads everything and prints the summary, but writes nothing.
+
+```sh
+mariner-import terraform ./infra -o infra.mariner --dry-run
+```
+
+With an `--output` that exists, the summary says what an update would add, remove and change. The diagram isn't printed, with or without `--output`.
+
+### `--force` {#force}
+
+Replaces the diagram, instead of updating it.
+
+::: danger
+Every change you made to the diagram is lost. If the file is in version control, commit it first.
+:::
+
+It is for a diagram whose import record is lost, for a file that no import made, and for starting again.
+
+### `--help` {#help}
+
+Prints the options. The short form is `-h`.
+
+## What it prints
+
+| Where | What |
+|---|---|
+| standard output | the diagram, only if there is no `--output` |
+| standard error | the [summary](/learn/what-an-import-is#summary), and any [message](/reference/messages) |
+
+## Exit codes {#exit-codes}
+
+| Code | Means |
+|---|---|
+| 0 | the import worked, whether or not anything changed, and even if there were warnings |
+| 1 | the import stopped, and nothing was written |
+| 2 | the import type or the folder is missing, or there is something extra |
+
+## Files it writes
+
+Only the diagram and its import record. Each is written to a temporary file first and then renamed, so that a stopped import doesn't leave half a diagram.
+
+## Environment variables
+
+None are read. Variables for [Terraform](/importers/terraform#variables) and [Compose](/importers/docker-compose#what-is-read) come from files and options, so that the same command always gives the same diagram.

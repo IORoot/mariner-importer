@@ -1,0 +1,4 @@
+6 nodes and 1 links.
+Not drawn:
+  azurerm_service_plan ×1
+Wrote shop.mariner

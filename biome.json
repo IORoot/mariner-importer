@@ -11,7 +11,8 @@
       "!**/dist",
       "!**/node_modules",
       "!**/.samples",
-      "!**/output"
+      "!**/output",
+      "!site"
     ]
   }
 }

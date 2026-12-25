@@ -1,0 +1,6 @@
+%% Made by mariner-importer. Import again to update it: your own changes are kept.
+azure-subscription subscription "Azure subscription" {
+  azure-resource-group resource-group-shop "rg-shop" {
+    azure-vnet vnet-shop "vnet-shop"
+  }
+}

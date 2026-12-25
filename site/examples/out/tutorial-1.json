@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "about": "Written by mariner-importer. Keep it beside the diagram: it is how your changes survive the next import.",
+  "nodes": {
+    "users": {
+      "id": "users",
+      "type": "cloud",
+      "label": "Users"
+    },
+    "host": {
+      "id": "docker-host",
+      "type": "rack",
+      "label": "Docker host"
+    },
+    "network.default": {
+      "id": "network-default",
+      "type": "subnet",
+      "label": "default",
+      "parent": "host"
+    },
+    "service.web": {
+      "id": "web",
+      "type": "proxy",
+      "label": "web",
+      "icon": "nginx",
+      "parent": "network.default"
+    },
+    "service.api": {
+      "id": "api",
+      "type": "container",
+      "label": "api",
+      "parent": "network.default"
+    },
+    "service.db": {
+      "id": "db",
+      "type": "database",
+      "label": "db",
+      "icon": "postgresql",
+      "parent": "network.default"
+    },
+    "volume.orders": {
+      "id": "volume-orders",
+      "type": "nas",
+      "label": "orders",
+      "parent": "host"
+    }
+  },
+  "links": {
+    "service.api & service.web": {
+      "id": "link-web-api",
+      "operator": "-->"
+    },
+    "service.web & users": {
+      "id": "link-users-web",
+      "operator": "-->",
+      "label": ":8080"
+    },
+    "service.api & service.db": {
+      "id": "link-api-db",
+      "operator": "-->"
+    },
+    "service.db & volume.orders": {
+      "id": "link-db-volume-orders",
+      "operator": "---"
+    }
+  },
+  "importType": "compose"
+}

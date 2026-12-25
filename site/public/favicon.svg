@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="7" fill="#F6F7F2"/>
+  <g transform="translate(16 16.4) scale(0.132) translate(-100 -100)">
+    <defs>
+      <mask id="stripes">
+        <rect width="200" height="200" fill="#fff"/>
+        <rect x="0" y="38" width="200" height="8" fill="#000"/>
+        <rect x="0" y="58" width="200" height="8" fill="#000"/>
+        <rect x="0" y="78" width="200" height="8" fill="#000"/>
+        <rect x="0" y="98" width="200" height="8" fill="#000"/>
+        <rect x="0" y="118" width="200" height="8" fill="#000"/>
+      </mask>
+    </defs>
+    <g mask="url(#stripes)">
+      <path fill="#16303C" d="M48 140V30L96 140Z"/>
+      <path fill="#E03A2F" d="M152 140V30L104 140Z"/>
+    </g>
+    <path fill="#16303C" d="M36 150H164L148 170H52Z"/>
+  </g>
+</svg>

@@ -1,0 +1,18 @@
+%% Made by mariner-importer. Import again to update it: your own changes are kept.
+cloud users "Customers"
+rack docker-host "Docker host" {
+  subnet network-default "default" {
+    proxy web "web" [icon: https://cdn.simpleicons.org/nginx on top]
+    container api "Orders API" [color: #e03a2f]
+    database db "db" [icon: https://cdn.simpleicons.org/postgresql on top]
+  }
+  nas volume-orders "orders"
+}
+
+web --> api [id: link-web-api]
+users --> web : ":8080" [id: link-users-web]
+api --> db [id: link-api-db]
+db --- volume-orders [id: link-db-volume-orders]
+
+server mail "Mail provider"
+api --> mail : receipts

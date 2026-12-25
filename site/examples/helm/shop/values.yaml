@@ -1,0 +1,8 @@
+replicas: 1
+
+ingress:
+  enabled: false
+  host: shop.example.com
+
+cache:
+  enabled: false

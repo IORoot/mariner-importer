@@ -1,0 +1,15 @@
+interface ImportedNode {
+    /** What it is called in the imported code. It must stay the same from one import to the next. */
+    readonly key: string;
+    /** The Mariner Entity type. */
+    readonly type: string;
+    readonly label: string;
+    /** What to make its id from, before it is made valid and unique. */
+    readonly idHint: string;
+    /** The key of the Platform it stands on. */
+    readonly parent?: string;
+    /** Slug of the Simple Icons icon on its top. */
+    readonly icon?: string;
+    /** Stand it to the right of the node with this key, to begin with. */
+    readonly rightOf?: string;
+}
