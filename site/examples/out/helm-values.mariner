@@ -1,0 +1,15 @@
+%% Made by mariner-importer. Import again to update it: your own changes are kept.
+cloud users "Users"
+cluster cluster "Kubernetes cluster" {
+  zone namespace-default "default" {
+    cache cache "cache" [icon: https://cdn.simpleicons.org/redis on top]
+    container web "web ×4"
+    database db "db" [icon: https://cdn.simpleicons.org/postgresql on top]
+    load-balancer ingress-web "shop.example.com"
+  }
+}
+
+users --> ingress-web [id: link-users-ingress-web]
+ingress-web --> web : "web :80" [id: link-ingress-web-web]
+web --> db [id: link-web-db]
+web --> cache [id: link-web-cache]

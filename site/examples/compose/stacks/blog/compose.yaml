@@ -1,0 +1,18 @@
+services:
+  blog:
+    image: wordpress:6
+    environment:
+      WORDPRESS_DB_HOST: db
+      PROXY_URL: http://traefik
+    networks: [public, default]
+
+  db:
+    image: mariadb:12
+    volumes: ["posts:/var/lib/mysql"]
+
+networks:
+  public:
+    external: true
+
+volumes:
+  posts:

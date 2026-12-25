@@ -1,0 +1,10 @@
+14 nodes and 6 links.
+Drawn as plain shapes, as Mariner has no type for them:
+  azurerm_search_service ×1
+Not drawn:
+  azurerm_network_interface ×2
+  azurerm_private_dns_zone_virtual_network_link ×1
+  azurerm_role_assignment ×1
+  azurerm_service_plan ×1
+  azurerm_subnet_network_security_group_association ×1
+Wrote all-links.mariner

@@ -1,0 +1,14 @@
+%% Made by mariner-importer. Import again to update it: your own changes are kept.
+rack docker-host "Docker host" {
+  subnet network-public "public (existing)" {
+    container blog "blog" [icon: https://cdn.simpleicons.org/wordpress on top]
+  }
+  subnet network-default "default" {
+    database db "db" [icon: https://cdn.simpleicons.org/mariadb on top]
+  }
+  nas volume-posts "posts"
+}
+
+blog --- network-default [id: link-blog-network-default]
+blog --> db [id: link-blog-db]
+db --- volume-posts [id: link-db-volume-posts]

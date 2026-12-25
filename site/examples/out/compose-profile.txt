@@ -1,0 +1,5 @@
+12 nodes and 10 links.
+Not drawn:
+  telemetry links ×2
+  mounted folders ×1
+Wrote debug.mariner

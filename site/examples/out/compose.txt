@@ -1,0 +1,7 @@
+11 nodes and 8 links.
+Not drawn:
+  telemetry links ×2
+  mounted folders ×1
+Warnings:
+  Behind a profile, so not drawn (--profile adds them): adminer.
+Wrote shop.mariner

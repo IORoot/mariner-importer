@@ -1,0 +1,25 @@
+%% Made by mariner-importer. Import again to update it: your own changes are kept.
+azure-subscription subscription "Azure subscription" {
+  azure-resource-group resource-group-shop "rg-shop-production" {
+    azure-vnet vnet-shop "vnet-shop" {
+      azure-subnet subnet-all-data "snet-data" {
+        azure-nsg nsg-data "nsg-data"
+        azure-postgresql postgresql-orders "psql-orders-production"
+      }
+      azure-subnet subnet-all-web "snet-web" {
+        azure-app-service app-service-shop "app-shop-production"
+      }
+      azure-subnet subnet-all-workers "snet-workers" {
+        azure-vm vm-worker-this "worker ×5"
+      }
+    }
+    azure-key-vault key-vault-shop "kv-shop-production"
+    azure-dns dns-postgres "shop.postgres.database.azure.com"
+    rectangle search_service-products "srch-products\nSearch service"
+    azure-storage-account storage-account-images "stshopimages"
+  }
+}
+
+app-service-shop --> postgresql-orders [id: link-app-service-shop-postgresql-orders]
+app-service-shop --> storage-account-images [id: link-app-service-shop-storage-account-images]
+app-service-shop --> search_service-products [id: link-app-service-shop-search_service-products]

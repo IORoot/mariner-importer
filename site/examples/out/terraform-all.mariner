@@ -1,0 +1,36 @@
+%% Made by mariner-importer. Import again to update it: your own changes are kept.
+azure-subscription subscription "Azure subscription" {
+  azure-resource-group resource-group-shop "shop" {
+    azure-vnet vnet-shop "vnet-shop" {
+      azure-subnet subnet-all-data "snet-data" {
+        azure-nsg nsg-data "nsg-data"
+        azure-postgresql postgresql-orders "orders"
+        rectangle subnet_network_security_group_association-data "data\nSubnet network security group association"
+      }
+      azure-subnet subnet-all-web "snet-web" {
+        azure-app-service app-service-shop "shop"
+      }
+      azure-subnet subnet-all-workers "snet-workers" {
+        azure-vm vm-worker-this "worker ×2"
+        rectangle network_interface-worker-this "worker ×2\nNetwork interface"
+      }
+    }
+    azure-key-vault key-vault-shop "shop"
+    azure-dns dns-postgres "shop.postgres.database.azure.com"
+    rectangle private_dns_zone_virtual_network_link-postgres "postgres\nPrivate DNS zone virtual network link"
+    rectangle role_assignment-shop-reads-secrets "shop reads secrets\nRole assignment"
+    rectangle search_service-products "srch-products\nSearch service"
+    rectangle service_plan-shop "plan-shop\nService plan"
+    azure-storage-account storage-account-images "stshopimages"
+  }
+}
+
+app-service-shop --> postgresql-orders [id: link-app-service-shop-postgresql-orders]
+app-service-shop --> storage-account-images [id: link-app-service-shop-storage-account-images]
+app-service-shop --> search_service-products [id: link-app-service-shop-search_service-products]
+app-service-shop --- service_plan-shop [id: link-app-service-shop-service_plan-shop]
+postgresql-orders --- dns-postgres [id: link-postgresql-orders-dns-postgres]
+dns-postgres --- vnet-shop [id: link-dns-postgres-vnet-shop]
+app-service-shop --> key-vault-shop : Key Vault Secrets User [id: link-app-service-shop-key-vault-shop]
+subnet_network_security_group_association-data --- nsg-data [id: link-subnet_network_security_group_association-data-nsg-data]
+vm-worker-this --- network_interface-worker-this [id: link-vm-worker-this-network_interface-worker-this]
