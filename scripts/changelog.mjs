@@ -94,7 +94,9 @@ export function release(changelog, version, date, sentence) {
   if (!OPEN.test(section[0] ?? "") || !section.some((line) => line.startsWith("- ")))
     throw new Error("There is nothing unreleased in the changelog");
   const body = section.slice(section.findIndex((line) => line.startsWith("### ") || line.startsWith("- ")));
-  return join(top, [`## ${version} (${date})`], [sentence.trim()], body, older);
+  const built = section.filter((line) => line.startsWith("Built with "));
+  const kept = built.length ? [built] : [];
+  return join(top, [`## ${version} (${date})`], [sentence.trim()], ...kept, body, older);
 }
 
 /** Whether a version has a dated entry. */

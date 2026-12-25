@@ -1,5 +1,7 @@
 # Mariner importer
 
+![Importer 0.1.0](https://img.shields.io/badge/Importer-0.1.0-555) ![Mariner.js 0.5.2](https://img.shields.io/badge/Mariner.js-0.5.2-2563eb) <!-- versions -->
+
 Turns infrastructure code into [Mariner](https://github.com/IORoot/mariner.js) diagrams, and keeps them up to date. It reads:
 
 - **Terraform** for Azure; AWS and Google Cloud are next

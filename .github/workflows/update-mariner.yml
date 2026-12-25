@@ -72,6 +72,10 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Show the version in the README and changelog
+        if: steps.changed.outputs.changed == 'true'
+        run: node scripts/mariner-version.mjs write
+
       - name: Redraw the docs pictures
         if: steps.changed.outputs.changed == 'true'
         working-directory: site
@@ -95,7 +99,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json pnpm-lock.yaml site/package.json site/package-lock.json site/public/images
+          git add package.json pnpm-lock.yaml site/package.json site/package-lock.json site/public/images README.md CHANGELOG.md
           git commit -m "Update mariner-js to $V"
           git pull --rebase --autostash origin main
           git push origin HEAD:main
