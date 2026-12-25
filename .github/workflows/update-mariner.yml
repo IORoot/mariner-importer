@@ -61,9 +61,10 @@ jobs:
       - name: Stop if nothing changed
         id: changed
         run: |
-          if git diff --quiet; then echo "changed=false" >> "$GITHUB_OUTPUT"; echo "Already on this version."; else echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+          if git diff --quiet -- package.json; then echo "changed=false" >> "$GITHUB_OUTPUT"; echo "Already on this version."; else echo "changed=true" >> "$GITHUB_OUTPUT"; fi
 
       - name: Open the pull request
+        id: open
         if: steps.changed.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -76,7 +77,11 @@ jobs:
           git add package.json pnpm-lock.yaml
           git commit -m "Update mariner-js to $V"
           git push -f origin "HEAD:refs/heads/$BRANCH"
-          gh pr view "$BRANCH" >/dev/null 2>&1 || gh pr create --base main --head "$BRANCH" --title "Update mariner-js to $V" --body "Sets mariner-js to $V, the release from IORoot/mariner.js. Opened by the update workflow, which merges it once the checks pass."
+          # Only an open pull request counts: a merged one from an earlier run has the same branch name.
+          if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            gh pr create --base main --head "$BRANCH" --title "Update mariner-js to $V" --body "Sets mariner-js to $V, the release from IORoot/mariner.js. Opened by the update workflow, which merges it once the checks pass."
+          fi
+          echo "pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')" >> "$GITHUB_OUTPUT"
 
       - name: Checks
         if: steps.changed.outputs.changed == 'true'
@@ -86,5 +91,5 @@ jobs:
         if: steps.changed.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ steps.version.outputs.branch }}
-        run: gh pr merge "$BRANCH" --squash --delete-branch
+          PR: ${{ steps.open.outputs.pr }}
+        run: gh pr merge "$PR" --squash --delete-branch
