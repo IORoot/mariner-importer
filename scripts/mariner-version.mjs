@@ -20,7 +20,7 @@ const pill = (label, value, colour) =>
   `![${label} ${value}](https://img.shields.io/badge/${label}-${encodeURIComponent(value)}-${colour})`;
 const pills = [
   name && pill(name, pkg.version, "555"),
-  pill("Mariner.js", mariner, "2563eb"),
+  pill("Mariner.js", mariner, "e03a2f"),
   grafana && pill("Grafana", grafana, "f46800"),
   MARKER,
 ]
