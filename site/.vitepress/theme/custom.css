@@ -56,3 +56,10 @@
 .vp-doc img {
   border-radius: 8px;
 }
+
+.diagram {
+  height: 400px;
+  margin: 16px 0;
+  border-radius: 8px;
+  overflow: hidden;
+}

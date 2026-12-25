@@ -4,7 +4,7 @@ Draws what each overlay would apply, with the overlays side by side.
 
 <<< @/examples/out/kustomize.sh
 
-![Two zones: overlays/dev with web and a database, and overlays/production with an ingress and four copies of web](/images/kustomize.png)
+<Diagram name="kustomize" label="Two zones: overlays/dev with web and a database, and overlays/production with an ingress and four copies of web" />
 
 :::: details The files for this diagram
 ::: code-group

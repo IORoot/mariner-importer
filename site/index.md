@@ -32,4 +32,4 @@ features:
 
 <br>
 
-![A shop drawn from its Terraform: a web app, a database and two workers, each in its subnet, inside one network, resource group and subscription](/images/terraform.png)
+<Diagram name="terraform" label="A shop drawn from its Terraform: a web app, a database and two workers, each in its subnet, inside one network, resource group and subscription" />

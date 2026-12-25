@@ -76,13 +76,6 @@ jobs:
         if: steps.changed.outputs.changed == 'true'
         run: node scripts/mariner-version.mjs write
 
-      - name: Redraw the docs pictures
-        if: steps.changed.outputs.changed == 'true'
-        working-directory: site
-        env:
-          CHROME: /usr/bin/google-chrome
-        run: npm ci && npm run pictures
-
       - name: Checks
         if: steps.changed.outputs.changed == 'true'
         run: pnpm typecheck && pnpm format:check && pnpm test
@@ -90,7 +83,7 @@ jobs:
       - name: Docs checks
         if: steps.changed.outputs.changed == 'true'
         working-directory: site
-        run: npm run build && npm run check
+        run: npm ci && npm run build && npm run check
 
       - name: Commit to main once the checks pass
         if: steps.changed.outputs.changed == 'true'
@@ -99,7 +92,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json pnpm-lock.yaml site/package.json site/package-lock.json site/public/images README.md CHANGELOG.md
+          git add package.json pnpm-lock.yaml site/package.json site/package-lock.json README.md CHANGELOG.md
           git commit -m "Update mariner-js to $V"
           git pull --rebase --autostash origin main
           git push origin HEAD:main

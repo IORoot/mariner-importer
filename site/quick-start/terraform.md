@@ -30,7 +30,7 @@ Two files. `shop.mariner` is the diagram, as text:
 
 Open the [Mariner playground](https://ioroot.github.io/mariner-docs/playground/), start a new diagram, and paste in the text of `shop.mariner`.
 
-![A web app in a subnet, joined to a PostgreSQL database in the same resource group](/images/first-terraform.png)
+<Diagram name="first-terraform" label="A web app in a subnet, joined to a PostgreSQL database in the same resource group" />
 
 ## Update it
 
