@@ -1,5 +1,8 @@
 interface ImportedNode {
-    /** What it is called in the imported code. It must stay the same from one import to the next. */
+    /**
+     * What it is called in the imported code. It must stay the same from one import to the next. The same thing on
+     * several Platforms has ` @ ` and the Platform's key after it on each.
+     */
     readonly key: string;
     /** The Mariner Entity type. */
     readonly type: string;

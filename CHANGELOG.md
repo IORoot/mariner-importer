@@ -4,6 +4,15 @@
 
 Built with Mariner.js 0.5.4.
 
+### Bug fixes
+
+- Keeps your edits when a Terraform `moved` block names an instance, or is inside a module with `for_each`.
+- Keeps your edits when a `for_each` block spreads to a second resource group or subnet.
+- Refuses a Terraform folder with no resources or modules, instead of emptying the diagram.
+- Changes the icon when an image is swapped for another of the same kind, such as Postgres for MySQL.
+- Draws loose Kubernetes manifests apart from a kustomization in the folder above, as "Other manifests".
+- No longer takes one Azure resource for another of a similar type, such as a public DNS zone for a private one.
+
 ### Changes
 
 - Updates Mariner.js to 0.5.4.

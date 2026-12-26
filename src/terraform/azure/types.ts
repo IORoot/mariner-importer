@@ -207,6 +207,20 @@ export const azureType = (resource: Resource): string => {
   );
 };
 
+/** Later names for the same thing in Azure. */
+const RENAMED: Readonly<Record<string, string>> = {
+  azurerm_app_service: "azurerm_web_app",
+  azurerm_static_site: "azurerm_static_web_app",
+  azurerm_sql_server: "azurerm_mssql_server",
+  azurerm_ai_services: "azurerm_cognitive_account",
+};
+
+/** Alike for types that are one thing in Azure, as a `data` block may look a resource up by another of them. */
+export const lookupType = (type: string): string => {
+  const plainest = type.replace(/_(linux|windows|orchestrated)_/, "_").replace(/_flex_consumption$/, "");
+  return RENAMED[plainest] ?? plainest;
+};
+
 const plain = (type: string): Kind => {
   const icon = ICONS.find(([pattern]) => pattern.test(type))?.[1];
   return { is: "object", type: "rectangle", product: productName(type), ...(icon && { icon }) };

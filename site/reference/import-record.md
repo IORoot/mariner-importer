@@ -24,7 +24,7 @@ A key is what something is called in the code. It is how the next import finds t
 | `compose` | `service.web`, `network.front`, `volume.orders` |
 | `kubernetes` | `Deployment/shop/web` |
 
-If the thing is in a [root](/learn/what-an-import-is#root) below the imported folder, the root's path comes first: `blog//service.db`.
+If the thing is in a [root](/learn/what-an-import-is#root) below the imported folder, the root's path comes first: `blog//service.db`. If one block is drawn on several platforms, the platform's key comes last, after ` @ `.
 
 ## What is written for each
 

@@ -53,6 +53,9 @@ The path is wrong, or is a file. Terraform is imported by the folder. A path giv
 **There are no .tf files in *path*.**\
 Folders called `examples`, `tests` or `fixtures` are skipped. Name one with [`--root`](/reference/command#root) to import it anyway.
 
+***path* has no resources or modules, so there is nothing to draw.**\
+The folder has no Terraform that makes anything, so an update would have emptied the diagram. Check the path, or the one given to [`--root`](/reference/command#root).
+
 **There is no variables file at *path*.**\
 The path given to [`--var-file`](/importers/terraform#var-file) is from the folder you are in.
 

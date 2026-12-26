@@ -1,5 +1,5 @@
 /** A folder of Terraform in, Mariner text out. */
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -239,4 +239,98 @@ test("a file may be given in place of a folder, except for Terraform", async () 
   await run(["kubernetes", fixture("manifests"), "--root", "web.yaml", "-o", output, "--force"]);
   expect(await readFile(output, "utf8")).not.toContain("zone root-");
   await expect(run(["terraform", `${fixture("web-app")}/main.tf`])).rejects.toThrow("There is no folder at");
+});
+
+const GROUP = 'resource "azurerm_resource_group" "rg" {\n  name = "rg"\n  location = "uk"\n}\n';
+const store = (block: string, more = "") =>
+  `resource "azurerm_storage_account" "${block}" {\n  name = "store"\n  resource_group_name = "rg"\n  ${more}\n}\n`;
+const move = (from: string, to: string) => `moved {\n  from = ${from}\n  to = ${to}\n}\n`;
+
+/** Imports one text, has the author name its store, and imports the other over it. */
+const renamedAcross = async (before: string, after: string, file = "main.tf") => {
+  await writeFile(join(folder, file), before);
+  const first = await importTerraform(folder);
+  const source = first.source.replace(/"store"|"sa"/, '"Mine"');
+  expect(source).not.toBe(first.source);
+  await writeFile(join(folder, file), after);
+  const again = await importTerraform(folder, {}, { source, record: first.record });
+  await parse(again.source);
+  expect((await importTerraform(folder, {}, again)).source).toBe(again.source);
+  return again;
+};
+
+test("a `moved` block keeps the author's changes, whichever instance or module it names", async () => {
+  const old = "azurerm_storage_account.old";
+  const now = "azurerm_storage_account.now";
+  const one = await renamedAcross(GROUP + store("old", "count = 1"), GROUP + store("now") + move(`${old}[0]`, now));
+  expect(one.source).toContain('"Mine"');
+  expect(one.changes).toMatchObject({ added: [], removed: [] });
+
+  await mkdir(join(folder, "part"));
+  await writeFile(join(folder, "main.tf"), 'module "part" {\n  source = "./part"\n  for_each = toset(["a.b"])\n}\n');
+  const inside = await renamedAcross(GROUP + store("old"), GROUP + store("now") + move(old, now), "part/main.tf");
+  expect(inside.source).toContain('"Mine"');
+  expect(inside.changes).toMatchObject({ added: [], removed: [] });
+});
+
+test("two blocks that become one leave one node, not one that nothing looks after", async () => {
+  const { source, changes } = await renamedAcross(
+    GROUP + store("a") + store("b"),
+    GROUP +
+      store("both", 'for_each = toset(["a", "b"])') +
+      move("azurerm_storage_account.a", 'azurerm_storage_account.both["a"]') +
+      move("azurerm_storage_account.b", 'azurerm_storage_account.both["b"]'),
+  );
+  expect(source.match(/azure-storage-account/g)).toHaveLength(1);
+  expect(source).toContain('"Mine"');
+  expect(changes.removed).toEqual(["store"]);
+});
+
+test("a block that spreads to another Platform, or comes back from one, keeps the author's changes", async () => {
+  const spread = (keys: string, block = "s") => `resource "azurerm_resource_group" "rg" {
+    for_each = toset(${keys})
+    name     = "rg-\${each.key}"
+    location = "uk"
+  }
+  resource "azurerm_storage_account" "${block}" {
+    for_each            = toset(${keys})
+    name                = "s\${each.key}"
+    resource_group_name = azurerm_resource_group.rg[each.key].name
+  }
+  `;
+  const wide = await renamedAcross(spread('["a"]'), spread('["0", "a"]'));
+  expect(wide.source).toMatch(/"rg-a" \{\n\s*azure-storage-account \S+ "Mine"/);
+  expect(wide.changes.removed).toEqual([]);
+
+  const renamed = `${spread('["0", "a"]', "t")}${move("azurerm_storage_account.s", "azurerm_storage_account.t")}`;
+  const moved = await renamedAcross(spread('["a"]'), renamed);
+  expect(moved.source).toMatch(/"rg-a" \{\n\s*azure-storage-account \S+ "Mine"/);
+
+  await writeFile(join(folder, "main.tf"), spread('["a"]'));
+  const narrow = await importTerraform(folder, {}, wide);
+  expect(narrow.source).toContain('"Mine"');
+  expect(narrow.changes.removed).toEqual(["rg-0", "s0"]);
+});
+
+test("a root with nothing in it stops the import, rather than emptying the diagram", async () => {
+  await mkdir(join(folder, "empty"));
+  await writeFile(join(folder, "main.tf"), GROUP);
+  await expect(importTerraform(folder, { roots: ["empty"] })).rejects.toThrow("empty has no resources or modules");
+  await writeFile(join(folder, "main.tf"), 'variable "one" {}\n');
+  await expect(importTerraform(folder)).rejects.toThrow("has no resources or modules");
+});
+
+test("a lookup is matched with a resource of its own type, or of an older name for it", async () => {
+  const has = async (resource: string, lookup: string) => {
+    const place = 'name = "same"\n  resource_group_name = "rg"';
+    await writeFile(
+      join(folder, "main.tf"),
+      `${GROUP}resource "${resource}" "one" {\n  ${place}\n}\ndata "${lookup}" "two" {\n  ${place}\n}\n${store("s", `uses = data.${lookup}.two.id`)}`,
+    );
+    return (await importTerraform(folder)).source.includes('"same (existing)"');
+  };
+  expect(await has("azurerm_private_dns_zone", "azurerm_dns_zone")).toBe(true);
+  expect(await has("azurerm_dns_zone", "azurerm_dns_zone")).toBe(false);
+  expect(await has("azurerm_linux_web_app", "azurerm_app_service")).toBe(false);
+  expect(await has("azurerm_windows_virtual_machine", "azurerm_virtual_machine")).toBe(false);
 });

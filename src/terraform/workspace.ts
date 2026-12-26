@@ -59,6 +59,10 @@ export class Root {
   }
 }
 
+/** Not an empty diagram: an update would take out everything the author has. */
+const nothingIn = (path: string) =>
+  new ImportError(`${path} has no resources or modules, so there is nothing to draw.`);
+
 const NOWHERE: Scope = { lookup: () => unknown(), complain: () => {} };
 
 export class Workspace {
@@ -94,7 +98,10 @@ export class Workspace {
       await folders.follow(root);
       for (const module of downloaded.values()) await folders.follow(module);
       const folder = folders.get(root)!;
-      if (!folder.resources.size && !folder.data.size && !folder.modules.size) continue;
+      if (!folder.resources.size && !folder.data.size && !folder.modules.size) {
+        if (options.roots) throw nothingIn(root);
+        continue;
+      }
 
       const names = (await readdir(root)).filter((name) => name.endsWith(".auto.tfvars")).sort();
       const variables = new Map<string, Value>();
@@ -108,6 +115,7 @@ export class Workspace {
       const name = relative(resolve(path), root).replaceAll("\\", "/") || ".";
       workspace.roots.push(new Root(workspace, name, folder, downloaded, variables));
     }
+    if (!workspace.roots.length) throw nothingIn(path);
     return workspace;
   }
 
