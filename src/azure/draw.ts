@@ -434,9 +434,9 @@ export const drawAzure = (
     const found: string[] = [];
     for (let at = id; at.length >= whole.length; at = at.replace(/\/[^/]*\/[^/]*$/, "")) {
       // What names a Part means what it belongs to.
-      const belongsTo = parts.get(at);
-      if (belongsTo && !everyEnd) return [belongsTo[0]!];
-      if (belongsTo) found.push(...belongsTo);
+      const of = parts.get(at);
+      if (of && !everyEnd) return [of[0]!];
+      if (of) found.push(...of);
       if (nodes.has(at)) {
         found.push(at);
         if (!everyEnd) return found;
@@ -690,17 +690,17 @@ export const drawAzure = (
         }),
         ...(hasNoRules
           ? [
-              "network-security-groups.json holds no rules, as its command didn't ask for them then. Write the commands again with --commands and --force, and run them.",
+              "network-security-groups.json holds no rules, as its command didn't ask for them then. Write the commands again with --commands and --force, and run those for network-security-groups.json and public-ip-addresses.json.",
             ]
           : []),
         ...(hasNoPolicyRules
           ? [
-              "The results hold no rules for your web application firewall policies, as they weren't asked for then. Write the commands again with --commands and --force, and run them.",
+              "The results hold no rules for your web application firewall policies, as they weren't asked for then. Write the commands again with --commands and --force, and run the one for waf-policies.json.",
             ]
           : []),
         ...(hasNoVaults
           ? [
-              "application-gateways.json holds no vault names, as its command didn't ask for them then. Write the commands again with --commands and --force, and run them.",
+              "application-gateways.json holds no vault names, as its command didn't ask for them then. Write the commands again with --commands and --force, and run the one for application-gateways.json.",
             ]
           : []),
       ],

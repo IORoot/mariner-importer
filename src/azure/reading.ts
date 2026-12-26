@@ -71,8 +71,9 @@ export const readingOf = (results: Results): Reading => {
 
   return {
     fate: (key) => {
-      if (there.has(key)) return "there";
       const base = withoutCopy(key);
+      // A rule listed once for all its VMs is there if any copy of it is.
+      if (there.has(key) || (base === key && drawn.has(key))) return "there";
       // Which VMs a rule names can't be told from results that may be short.
       if (base !== key && !isWhole && drawn.has(base)) return "unread";
       const [owner, rule] = base.split(/\/(?:securityrules|customrules|managedrulesets)\//);

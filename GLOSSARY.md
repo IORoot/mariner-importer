@@ -5,7 +5,8 @@ The words the importer adds to Mariner's own. Node, Object, Platform, Link and t
 ## Language
 
 **Part**:
-An **Object** that belongs to one other and is drawn beside it, such as a VM's disk.
+An **Object** that belongs to another and is drawn beside it, such as a VM's disk. One that several own, such as a
+route table, is joined to each and stands by one of them.
 _Avoid_: child, attachment
 
 **Fitting**:

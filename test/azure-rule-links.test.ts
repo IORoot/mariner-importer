@@ -7,13 +7,15 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { azureCommands, type Diagram, importAzure } from "../src/index.ts";
 
 const SUB = "cccccccc-0000-0000-0000-000000000003";
-const group = `/subscriptions/${SUB}/resourceGroups/rg`;
-const id = (type: string, name: string) => `${group}/providers/Microsoft.${type}/${name}`;
+/** The resource group of each thing that isn't in `rg`, by its name. */
+let homes: Readonly<Record<string, string>> = {};
+const groupId = (name: string) => `/subscriptions/${SUB}/resourceGroups/${name}`;
+const id = (type: string, name: string) => `${groupId(homes[name] ?? "rg")}/providers/Microsoft.${type}/${name}`;
 const row = (type: string, name: string, more: object = {}) => ({
   id: id(type, name),
   name,
   type: `microsoft.${type.toLowerCase()}`,
-  resourceGroup: "rg",
+  resourceGroup: homes[name] ?? "rg",
   subscriptionId: SUB,
   ...more,
 });
@@ -38,20 +40,28 @@ interface Estate {
   readonly groups: Readonly<Record<string, readonly object[]>>;
   /** Each machine's public address, on its interface. */
   readonly publics?: Readonly<Record<string, string>>;
+  readonly homes?: Readonly<Record<string, string>>;
 }
 
 let at: string;
 beforeEach(async () => {
+  homes = {};
   at = await mkdtemp(join(tmpdir(), "mariner-azure-rule-links-"));
 });
 afterEach(async () => {
   await rm(at, { recursive: true });
 });
 
-const azure = async ({ nets, machines, groups, publics = {} }: Estate, existing?: Diagram) => {
+const azure = async (estate: Estate, existing?: Diagram) => {
+  const { nets, machines, groups, publics = {} } = estate;
+  homes = estate.homes ?? {};
   const files: Record<string, unknown[]> = {
     subscriptions: [{ id: SUB, name: "Shop" }],
-    "resource-groups": [{ id: group, name: "rg", subscriptionId: SUB }],
+    "resource-groups": [...new Set(["rg", ...Object.values(homes)])].map((name) => ({
+      id: groupId(name),
+      name,
+      subscriptionId: SUB,
+    })),
     "virtual-networks": nets.map(([name, peers]) => network(name, peers)),
     "virtual-machines": machines.map(([name]) =>
       row("Compute/virtualMachines", name, {
@@ -371,4 +381,94 @@ test("an update that changes a routed rule Link keeps its route", async () => {
   const groups = { ...BUSY.groups, "nsg-most": [rule("c-in", 200, { ...into("10.0.0.6"), access: "Deny" })] };
   const updated = await azure({ ...BUSY, groups }, made);
   expect(line(updated.source)).toBe(line(made.source).replace("#16a34a", "#dc2626"));
+});
+
+const isRuleLink = (link: MarinerMap["links"][number]) => link.color === "#16a34a" || link.color === "#dc2626";
+/** Whether two routes run over each other for more than the step into a side. */
+const shares = (a: MarinerMap["links"][number], b: MarinerMap["links"][number]) =>
+  a.path.slice(1).some((end, i) => {
+    const start = a.path[i]!;
+    return b.path.slice(1).some((to, j) => {
+      const from = b.path[j]!;
+      return (["x", "y"] as const).some((along) => {
+        const across = along === "x" ? "y" : "x";
+        const isLevel = [end, from, to].every((one) => one[across] === start[across]);
+        const low = Math.max(Math.min(start[along], end[along]), Math.min(from[along], to[along]));
+        const high = Math.min(Math.max(start[along], end[along]), Math.max(from[along], to[along]));
+        return isLevel && high - low > 1;
+      });
+    });
+  });
+
+test("a group and its VM in one resource group, and the network in another: rules in rows, left of it", async () => {
+  const made = await azure({ ...ONE, homes: { net: "net" } });
+  const { map, get } = await seen(made.source);
+  expect(await ruled(made.source)).toHaveLength(4);
+  expect(get("ssh-in").position.y).toBe(get("web").position.y);
+  expect(get("nsg").position.x + get("nsg").size.width).toBeLessThan(get("net").position.x);
+  const routed = made.source.split("\n").filter((line) => /-->.*via: .*#(16a34a|dc2626)/.test(line));
+  expect(routed).toHaveLength(4);
+  // The Parts are outermost, level with their machine.
+  for (const vm of ["web", "db"]) {
+    const nic = map.nodes.find((node) => node.label!.startsWith(`${vm}-nic`))!;
+    expect(nic.position.y, vm).toBe(get(vm).position.y);
+    expect(nic.position.x + nic.size.width).toBeLessThan(get("nsg").position.x);
+  }
+  // No Link, to a rule or to a Part, runs over a thing that isn't an end of it.
+  for (const { from, to, path } of map.links)
+    for (const [i, end] of path.slice(1).entries()) {
+      const start = path[i]!;
+      for (const node of map.nodes) {
+        if (
+          node.id === from ||
+          node.id === to ||
+          /^azure-(subscription|resource-group|vnet|subnet|nsg)$/.test(node.type)
+        )
+          continue;
+        const isOver =
+          Math.min(start.x, end.x) < node.position.x + node.size.width &&
+          Math.max(start.x, end.x) > node.position.x &&
+          Math.min(start.y, end.y) < node.position.y + node.size.depth &&
+          Math.max(start.y, end.y) > node.position.y;
+        expect(isOver, `${from} to ${to} over ${node.id}`).toBe(false);
+      }
+    }
+  for (const a of map.nodes)
+    for (const b of map.nodes)
+      if (a !== b && a.parent === b.parent)
+        expect(
+          a.position.x + a.size.width <= b.position.x ||
+            b.position.x + b.size.width <= a.position.x ||
+            a.position.y + a.size.depth <= b.position.y ||
+            b.position.y + b.size.depth <= a.position.y,
+          `${a.label} and ${b.label}`,
+        ).toBe(true);
+});
+
+test("a rule naming several VMs on a group that has no rows stands once, joined to each", async () => {
+  const estate: Estate = {
+    // The group's resource group has a network of its own, so the group doesn't stand beside this one.
+    nets: [["net"], ["hub-net"]],
+    machines: [
+      ["web", "net", "10.0.0.4", "nsg"],
+      ["db", "net", "10.0.0.5", "nsg"],
+    ],
+    groups: { nsg: [rule("both", 100, { destinationAddressPrefixes: ["10.0.0.4", "10.0.0.5"] })] },
+    homes: { nsg: "hub", "hub-net": "hub" },
+  };
+  const made = await azure(estate);
+  expect(await ruled(made.source)).toEqual(["both -> db allow", "both -> web allow"]);
+  expect(made.source.match(/100 both/g)).toHaveLength(1);
+  expect((await azure(estate, made)).source).toBe(made.source);
+});
+
+test("with more than six rules on a VM, no allow Link runs over a deny one", async () => {
+  const rules = Array.from({ length: 9 }, (_, i) =>
+    rule(`r-${i}`, 100 + i, { ...into("10.0.0.4"), access: i % 2 ? "Deny" : "Allow" }),
+  );
+  const made = await azure({ nets: [["net"]], machines: [["web", "net", "10.0.0.4", "nsg"]], groups: { nsg: rules } });
+  const links = (await parse(made.source)).links.filter(isRuleLink);
+  expect(links).toHaveLength(9);
+  for (const a of links)
+    for (const b of links) if (a.color !== b.color) expect(shares(a, b), `${a.from} and ${b.from}`).toBe(false);
 });

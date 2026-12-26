@@ -215,7 +215,8 @@ A new diagram is arranged by the importer:
 - One line runs below the row, with a fork up to each part, instead of a link to each running side by side. It is made of one link to each part, and those links are blue. A link to a part that isn't level, or to the second owner of a shared one, is routed by Mariner.
 - A part in another resource group from its owner stays in its own group, as near as it can be.
 - A virtual machine that several [rules name](#rule-links) has a taller row, with those rules one under another.
-- In a resource group, security groups stand on the left of the networks. The one with most rules that name a virtual machine stands nearest, and starts level with the first of them. Others are level with the first thing they guard, and those level with each other stand side by side.
+- In a resource group, security groups stand on the left of the networks. The one with most rules that name a virtual machine stands nearest, and starts level with the first of them. Others are level with the first thing they guard, and those level with each other stand side by side. A firewall policy is level with its gateway. A second group on one machine comes into it from above.
+- A resource group that holds no virtual machine or network of its own, but a security group or policy for what is in another's, stands left of the networks, with its parts outermost.
 - Everything else stands in rows below, one row for each type, the types in the order of the alphabet.
 - Subscriptions stand side by side.
 
@@ -237,14 +238,14 @@ Each security group has a grey line of its own, with a fork to every virtual mac
 
 ### Rules that name a virtual machine {#rule-links}
 
-A rule that names a virtual machine by one address, private or public, written alone or as `/32`, is joined to it: green if it allows, red if it denies. The arrow points to the machine when it is the destination, and from the machine when it is the source. A rule that names several machines stands once in each of their rows. These links carry no moving traffic, so that nothing looks as if it gets past a deny rule.
+A rule that names a virtual machine by one address, private or public, written alone or as `/32`, is joined to it: green if it allows, red if it denies. The arrow points to the machine when it is the destination, and from the machine when it is the source. A rule that names several machines stands once in each of their rows, or once in its list, with a link to each, if it has no rows to stand in. With more than six rules on one machine, the links that allow share one line and those that deny another. These links carry no moving traffic, so that nothing looks as if it gets past a deny rule.
 
 - The guarded side of a rule, its destination if inbound and its source if outbound, only means a machine that the group guards.
 - On the other side, a private address only means a machine in the same network as one the group guards, or in a peer of it. An address that two such machines have is taken for neither. A public address means its machine in any network.
 - A public address is the one of a public IP on the machine's network interface. The command reads nothing else of it. Addresses are only used to match, and are left out of the diagram. Results made before they were asked for join by private address only, until you write the commands again with `--commands` and [`--force`](/reference/command#force), and run them.
 - Ranges, service tags and application security groups give no link.
 
-A link shows what a rule says, not what traffic gets through: priorities, and a second group on the same machine, aren't worked out. A rule whose group is in another resource group than the machine stays in its list, and its link is a long one. An update doesn't move rules, so one that it adds isn't in its row until [`--force`](/reference/command#force) redraws the diagram.
+A link shows what a rule says, not what traffic gets through: priorities, and a second group on the same machine, aren't worked out. A rule whose group is in another resource group, one with virtual machines or networks of its own, stays in its list, and its link is a long one. An update doesn't move rules, so one that it adds isn't in its row until [`--force`](/reference/command#force) redraws the diagram.
 
 ## Web application firewall rules {#waf}
 

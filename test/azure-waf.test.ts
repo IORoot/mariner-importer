@@ -98,3 +98,32 @@ test("the command for them only reads, and waf chooses it", () => {
   expect(script).toContain("customRules = properties.customRules");
   expect(script).toMatch(/# Reads your web application firewall policies:.*rules/);
 });
+
+test("a policy stands level with its gateway", async () => {
+  const net = row("Network/virtualNetworks", "net", {
+    subnets: [{ id: `${id("Network/virtualNetworks", "net")}/subnets/a`, name: "a" }],
+  });
+  const inside = { subnet: { id: `${net.id}/subnets/a` } };
+  const made = await azure({
+    ...files(policy()),
+    "virtual-networks": [net],
+    "virtual-machines": [
+      row("Compute/virtualMachines", "vm", { networkInterfaces: [{ id: id("Network/networkInterfaces", "nic") }] }),
+    ],
+    "network-interfaces": [row("Network/networkInterfaces", "nic", { ipConfigurations: [{ properties: inside }] })],
+    "application-gateways": [{ ...gateway, gatewayConfigurations: [{ properties: inside }] }],
+  });
+  const { get } = await read(made.source);
+  expect(get("waf-shop").position.y).toBe(get("agw-shop").position.y);
+});
+
+test("results from before rules were asked for name the files to fetch again", async () => {
+  const { notes } = await azure({
+    "network-security-groups": [row("Network/networkSecurityGroups", "nsg")],
+    "other-types": [row(POLICY, "waf-shop")],
+  });
+  expect(notes.warnings).toEqual([
+    expect.stringMatching(/network-security-groups\.json and public-ip-addresses\.json/),
+    expect.stringMatching(/run the one for waf-policies\.json/),
+  ]);
+});

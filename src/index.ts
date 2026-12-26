@@ -1,7 +1,7 @@
 /** Turns infrastructure code into Mariner diagrams, and keeps them up to date. */
 import { type AzureOptions, readAzure } from "./azure/index.ts";
 import { type ComposeOptions, readCompose } from "./compose/index.ts";
-import { arrange } from "./diagram/arrange.ts";
+import { arrange, listedOnce } from "./diagram/arrange.ts";
 import { checkSource } from "./diagram/check.ts";
 import { type Diagram, writeDiagram, type WrittenDiagram } from "./diagram/diagram.ts";
 import { holdPlaces } from "./diagram/grid.ts";
@@ -41,11 +41,13 @@ export const importInfrastructure = async (infrastructure: Infrastructure, exist
     throw new ImportError(
       `The diagram was made from ${made}, so ${importType} would replace all of it. Use another file.`,
     );
-  let written = writeDiagram(infrastructure, existing);
+  // Only Azure has rules that name several things.
+  const drawn = importType === "azure" ? listedOnce(infrastructure, existing?.record) : infrastructure;
+  let written = writeDiagram(drawn, existing);
   try {
     // Azure only, until it has proved itself. A diagram is arranged once; after that nothing in it is moved.
     if (importType === "azure") {
-      if (!existing) written = await arrange(written, infrastructure);
+      if (!existing) written = await arrange(written, drawn);
       // A change of grouping takes things from beside others in an old grid, as removing them does.
       else if (written.changes.removed.length || existing.record.groupBy !== infrastructure.groupBy)
         written = { ...written, source: await holdPlaces(existing.source, written.source) };

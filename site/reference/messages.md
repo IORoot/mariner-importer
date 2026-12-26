@@ -106,10 +106,10 @@ Said with [`--partial`](/reference/command#partial), of a file whose skip token 
 ***virtual-machines.json* doesn't hold every result. What it holds is drawn, and nothing is removed because of it. Run its command again.**\
 Azure cut the result short without saying how to get the rest.
 
-**network-security-groups.json holds no rules, as its command didn't ask for them then. Write the commands again with --commands and --force, and run them.**\
+**network-security-groups.json holds no rules, as its command didn't ask for them then. Write the commands again with --commands and --force, and run those for network-security-groups.json and public-ip-addresses.json.**\
 The commands were written before [rules](/importers/azure#rules) were asked for. The groups are drawn without them.
 
-**The results hold no rules for your web application firewall policies, as they weren't asked for then. Write the commands again with --commands and --force, and run them.**\
+**The results hold no rules for your web application firewall policies, as they weren't asked for then. Write the commands again with --commands and --force, and run the one for waf-policies.json.**\
 The commands were written before [their rules](/importers/azure#waf) were asked for. The policies are drawn without them.
 
 **plan.json doesn't say what was asked for, so an update removes nothing.**\

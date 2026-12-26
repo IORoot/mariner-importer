@@ -382,7 +382,9 @@ const guarding = ({ map, get }: Awaited<ReturnType<typeof read>>) => {
 const trunksOf = (links: ReturnType<typeof guarding>) => {
   const trunks = new Map<string, Set<number>>();
   for (const { group, route } of links) {
-    const [from, to] = [route.at(-3)!, route.at(-2)!];
+    // The last upright before it turns in, or over the top.
+    const at = route.findLastIndex((one, i) => i > 0 && one[0] === route[i - 1]![0] && one[0] < route.at(-1)![0]);
+    const [from, to] = [route[at - 1]!, route[at]!];
     expect(from[0]).toBe(to[0]);
     trunks.set(group.id, (trunks.get(group.id) ?? new Set()).add(to[0]));
   }
@@ -431,4 +433,14 @@ test("a group on a subnet with no machine in it is joined to the subnet, from be
   expect(guarding(seen).map(({ group, to }) => [group.label, to.label])).toEqual([["nsg-gate", "gate"]]);
   expect(seen.on("nsg-gate")).toBe("rg-net");
   expect(right(seen.get("nsg-gate"))).toBeLessThan(seen.get("net").position.x);
+});
+
+test("two groups on one VM come into it on lanes of their own", async () => {
+  const seen = await read((await azure(guardedEstate("rg-net"))).source);
+  const [a, b] = guarding(seen).filter((link) => link.to.label === "vm-a");
+  /** The stretch from the group's trunk to the VM. */
+  const last = ({ route }: typeof a & object) => route.slice(-2);
+  expect(last(a!)[1]).not.toEqual(last(b!)[1]);
+  expect(last(a!)[0]![1]).not.toBe(last(b!)[0]![1]);
+  expect(runsOver(seen.map)).toEqual([]);
 });
