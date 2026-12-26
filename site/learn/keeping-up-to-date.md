@@ -52,7 +52,7 @@ To bring something back, open the import record, find its entries, and remove th
 
 ## When the code renames something {#renames}
 
-The importer knows a thing by its name in the code: a Terraform address, a Compose service, or a Kubernetes kind, namespace and name. If you rename it there, the old one is removed and a new one is added. Changes you made to the old one go with it.
+The importer knows a thing by its name in the code: a Terraform address, a Compose service, a Kubernetes kind, namespace and name, or an Azure resource id. If you rename it there, the old one is removed and a new one is added. Changes you made to the old one go with it.
 
 Terraform can say that something has only moved, with a `moved` block. The importer reads those and carries your changes over.
 

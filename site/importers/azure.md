@@ -1,20 +1,114 @@
 # Azure
 
-Draws what is running in Azure, from the results of commands that you run. The importer writes the commands and reads what they return. It never runs `az`, never contacts Azure and asks for no login.
+Draws what is running in Azure, from the results of commands that you run. The importer writes the commands, and later reads the files they leave. It never runs `az` or contacts Azure. As with every import, it never goes online or uses credentials.
 
-## Draw it {#draw}
+```sh
+mariner-import azure --commands ./azure     # writes the commands; runs nothing
+sh ./azure/commands.sh                      # you, where az is logged in
+mariner-import azure ./azure -o live.mariner
+```
+
+## Get the commands {#commands}
 
 ```sh
 mariner-import azure --commands ./azure
 ```
 
-Read `azure/commands.sh`, then run it where `az` is logged in: `sh azure/commands.sh`. [`--commands`](/reference/command#commands) says what it does. Then:
+This writes `azure/commands.sh`, and `azure/plan.json`, which records what was asked for. Nothing else happens. To ask for less, add [`--types`](/reference/command#types), [`--resource-group`](/reference/command#resource-group) or [`--subscription`](/reference/command#subscription). Without them, it asks about every type in every subscription your login can see.
+
+Read the script before you run it. Its `az` commands are `az account list` and `az graph query`, which only read. Each has two lines saying what it reads, and what you lose by skipping it. Delete any you don't want to run. To see the script without writing anything, add [`--dry-run`](/reference/command#dry-run):
+
+<<< @/examples/out/azure-commands.sh
+
+::: details The script this prints
+<<< @/examples/out/azure-commands.script{sh}
+:::
+
+## Run them {#run}
+
+You need:
+
+- **The Azure CLI, logged in.** Use an account that has only the **Reader** role, so that nothing can be changed even by mistake.
+- **Its `resource-graph` extension.** `az extension add --name resource-graph` installs it on the computer you run it on only, and changes nothing in Azure. The script doesn't install it, and tells `az` not to by itself.
+- **A Unix shell**, for `sh`. On Windows, use the Bash of Azure Cloud Shell.
+
+```sh
+sh azure/commands.sh
+```
+
+Each command saves a JSON file beside the script.
+
+### In Cloud Shell, or on another machine {#cloud-shell}
+
+The commands don't have to run where the importer is. That machine needs `az`, not the importer.
+
+1. Copy `commands.sh` and `plan.json` into a folder there. In Azure Cloud Shell, upload them.
+2. Run `sh commands.sh` in that folder. If `az` there hasn't the extension, add it first.
+3. Copy the JSON files back into your folder, beside `plan.json`. From Cloud Shell, download them.
+
+Someone with access can do this for you, so you need no Azure account of your own.
+
+## Import the folder {#draw}
 
 ```sh
 mariner-import azure ./azure -o live.mariner
 ```
 
-The folder can be made on one machine, run on another, such as Azure Cloud Shell, and copied back. Keep it out of a repository: it holds names, ids and network details. The [import record](/learn/keeping-up-to-date#import-record) holds resource ids too, which include subscription ids.
+::: warning Keep these out of a repository
+The result files hold names, ids and network details of your infrastructure. Don't commit the folder. The [import record](/learn/keeping-up-to-date#import-record) beside the diagram holds resource ids, which include **subscription ids**, so think before you commit that too, above all to a public repository.
+:::
+
+## An example {#example}
+
+The results here are invented: a shop with two virtual machines behind a load balancer, a function app, a SQL server reached through a private endpoint, and a storage account.
+
+<<< @/examples/out/azure.sh
+
+<Diagram name="azure" label="A shop in one subscription: a network with two virtual machines, a load balancer and a security group in one subnet, a private endpoint and a function app in two others, and a resource group holding a SQL server and a storage account" />
+
+::: details What it says
+<<< @/examples/out/azure.txt
+:::
+
+*Ids of things that weren't read* is the app's service plan, which these commands didn't ask for. The permission link that is left out is drawn with `--all-links`:
+
+<<< @/examples/out/azure-all-links.sh
+
+<Diagram name="azure-all-links" label="The same shop, with an arrow from the function app to the storage account, labelled Storage Blob Data Contributor" />
+
+:::: details The files for these diagrams
+::: code-group
+<<< @/examples/azure/live/plan.json
+<<< @/examples/azure/live/subscriptions.json
+<<< @/examples/azure/live/virtual-networks.json
+<<< @/examples/azure/live/network-interfaces.json
+<<< @/examples/azure/live/virtual-machines.json
+<<< @/examples/azure/live/web-apps.json
+<<< @/examples/azure/live/role-assignments.json
+:::
+::::
+
+::: details The diagram as text
+<<< @/examples/out/azure.mariner{mariner}
+:::
+
+## Options {#options}
+
+| Option | With `--commands` | Drawing a folder |
+|---|---|---|
+| [`--commands <folder>`](/reference/command#commands) | writes the commands there | |
+| [`--types <a,b>`](/reference/command#types) | asks only for these | [draws only these](#part) |
+| [`--resource-group <name>`](/reference/command#resource-group) | asks only for these | [draws only these](#part) |
+| [`--subscription <id>`](/reference/command#subscription) | asks only for these | [draws only these](#part) |
+| [`--group-by <how>`](/reference/command#group-by) | refused | [what things stand in](#group-by) |
+| [`--partial`](/reference/command#partial) | refused | [draws incomplete results](#pages) |
+| [`--all-links`](#all-links) | refused | draws the hidden links |
+| [`--all`](#all) | refused | draws the fittings and all links |
+| [`-o`, `--output <file>`](/reference/command#output) | refused | the diagram to create or update |
+| [`--dry-run`](/reference/command#dry-run) | prints the script | writes nothing |
+| [`--force`](/reference/command#force) | replaces results that are there | replaces the diagram |
+
+[`--root`](/reference/command#root) is refused. [Messages](/reference/messages#azure) explains what the importer says when it stops or warns.
 
 ## Draw part of it {#part}
 
@@ -92,11 +186,13 @@ Azure leaves out what you have no permission to read, without saying so, which l
 | a bastion, firewall, AKS cluster, container app environment, API Management service, Redis cache, SQL managed instance or PostgreSQL flexible server | an object in its subnet, if it names one |
 | a bastion that names only its virtual network, as the developer one does | in that network |
 | a network security group or route table on one subnet | in that subnet. On several, or none, in its resource group |
-| a NAT gateway | in its virtual network |
+| a NAT gateway | in its virtual network. If its subnets are in none or several, in its resource group |
 | anything else | in its resource group |
 | a type Mariner [has no drawing for](/reference/azure-types) | a rectangle with its name and type, counted in the summary |
 
 Fittings such as network interfaces, public IPs, route tables and extensions are counted under *Not drawn*, unless [chosen by name](#part). So is a resource group with nothing drawn in it.
+
+Also under *Not drawn* are [hidden links](#all-links), [roles that aren't drawn](#roles) and [ids of things that weren't read](#links).
 
 ## Where things stand {#arranged}
 
@@ -135,7 +231,7 @@ Two of the commands read role assignments, and the names of the roles. With [`--
 - A role over a whole resource group or subscription isn't drawn, as it would join everything in it. These are counted.
 - A role of an identity that nothing drawn holds, such as a deployment pipeline's, is counted too.
 - AKS pulls images with its kubelet identity, which isn't matched.
-- Results from commands written before these two were added still import. Write the commands again to get the roles.
+- With [`--resource-group`](/reference/command#resource-group), the roles asked for are narrowed to those groups too.
 
 ## Hidden links {#all-links}
 
@@ -170,7 +266,7 @@ sh azure/commands.sh
 mariner-import azure azure -o live.mariner
 ```
 
-Do both until the import draws. Each page is saved to a file of its own, such as `disks.2-1a2b3c4d.json`, and all of them are drawn together. Keep the earlier files and `plan.json` where they are.
+Do both until the import draws. If you run the commands elsewhere, copy the new `commands.sh` there each time. Each page is saved to a file of its own, such as `disks.2-1a2b3c4d.json`, and all of them are drawn together. Keep the earlier files and `plan.json` where they are.
 
 If a page stays empty or broken, its token may have expired: [write the commands](/reference/command#commands) again with `--force` and start over.
 
@@ -179,3 +275,6 @@ If a page stays empty or broken, its token may have expired: [write the commands
 ## Limits {#limits}
 
 - What you have no permission to read is left out by Azure, without saying so.
+- The diagram is what Azure said when the commands ran. Run them again to catch up.
+- Traffic, metrics, costs, policies, and the permissions of people and groups aren't read.
+- Nothing is compared with your Terraform. A diagram has [one import](/learn/keeping-up-to-date#one-import), so draw each to its own file.

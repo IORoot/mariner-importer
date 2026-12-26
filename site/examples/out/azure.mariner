@@ -1,0 +1,27 @@
+%% Made by mariner-importer. Import again to update it: your own changes are kept.
+azure-subscription subscription-shop "Shop" {
+  azure-resource-group resource-group-rg-network "rg-network" {
+    azure-vnet vnet-vnet-shop "vnet-shop" {
+      azure-subnet subnet-web "web" {
+        azure-vm vm-vm-web-1 "vm-web-1"
+        azure-vm vm-vm-web-2 "vm-web-2"
+        azure-nsg nsg-nsg-web "nsg-web" [below: load-balancer-lb-web, gap: 4]
+        azure-load-balancer load-balancer-lb-web "lb-web"
+      }
+      azure-subnet subnet-data "data" {
+        azure-private-endpoint private-endpoint-pe-sql "pe-sql"
+      }
+      azure-subnet subnet-apps "apps" [below: subnet-data, gap: 4] {
+        azure-functions functions-func-orders "func-orders"
+      }
+    }
+  }
+  azure-resource-group resource-group-rg-shop "rg-shop" {
+    azure-storage-account storage-account-shopreceipts "shopreceipts" [below: sql-database-sql-shop, gap: 4]
+    azure-sql-database sql-database-sql-shop "sql-shop"
+  }
+}
+
+private-endpoint-pe-sql --> sql-database-sql-shop [id: link-private-endpoint-pe-sql-sql-database-sql-shop]
+load-balancer-lb-web --> vm-vm-web-2 [id: link-load-balancer-lb-web-vm-vm-web-2]
+load-balancer-lb-web --> vm-vm-web-1 [id: link-load-balancer-lb-web-vm-vm-web-1]

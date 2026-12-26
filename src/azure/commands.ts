@@ -264,7 +264,7 @@ const step = (first: string, second: string, command: string) => `# ${first}\n# 
 
 const scriptOf = (steps: readonly string[]) =>
   `${[
-    `#!/bin/sh\n${SCRIPT_MARK} Read it before you run it: every az command in it only reads.\n# It needs the resource-graph extension: az extension add --name resource-graph`,
+    `#!/bin/sh\n${SCRIPT_MARK} Read it before you run it: every az command in it only reads.\n# It needs the resource-graph extension: az extension add --name resource-graph\n# That installs it on this computer only, and changes nothing in Azure.`,
     step(
       "Goes to the folder this script is in.",
       "So that every result is saved beside it.",

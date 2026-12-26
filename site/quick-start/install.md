@@ -11,7 +11,7 @@ Get the `mariner-import` command working. It takes a few minutes, and every othe
 | [Helm](https://helm.sh/docs/intro/install/) | [Helm charts](/importers/helm) only |
 | [kubectl](https://kubernetes.io/docs/tasks/tools/) | [Kustomize overlays](/importers/kustomize) only |
 
-You do not need Terraform, Docker, a cluster or a cloud account.
+You do not need Terraform, Docker, a cluster or a cloud account. Drawing [live Azure](/importers/azure) needs someone who can run its commands with `az`.
 
 ## Get the code
 

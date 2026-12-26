@@ -1,0 +1,71 @@
+#!/bin/sh
+# Written by mariner-importer. Read it before you run it: every az command in it only reads.
+# It needs the resource-graph extension: az extension add --name resource-graph
+# That installs it on this computer only, and changes nothing in Azure.
+
+# Goes to the folder this script is in.
+# So that every result is saved beside it.
+cd -- "$(dirname -- "$0")" || exit 1
+
+# Stops az installing extensions by itself.
+# Without this, a missing one may be added to your machine unasked.
+export AZURE_EXTENSION_USE_DYNAMIC_INSTALL=no
+
+# Reads the ids and names of your subscriptions. Not your own name or email.
+# Used to name each subscription. Skip it and they are shown by their ids.
+az account list --query '[].{id: id, name: name}' --output json > subscriptions.json
+
+# Reads your resource groups: their names and locations.
+# Used to draw the groups that things stand in. Skip it and groups have no location.
+az graph query --graph-query '
+  resourcecontainers
+  | where type =~ "microsoft.resources/subscriptions/resourcegroups"
+  | project id, name, type, location, subscriptionId
+  | order by id asc
+' --first 1000 --output json > resource-groups.json
+
+# Reads your virtual networks: their names, subnets and peerings.
+# Only to place or join what you chose. Used to draw networks and subnets, and join peers. Skip it and nothing stands in a network.
+az graph query --graph-query '
+  resources
+  | where type in~ ("microsoft.network/virtualnetworks")
+  | project id, name, type, kind, location, resourceGroup, subscriptionId, subnets = properties.subnets, peerings = properties.virtualNetworkPeerings
+  | order by id asc
+' --first 1000 --output json > virtual-networks.json
+
+# Reads your network interfaces: their subnet, security groups and the VM each belongs to.
+# Only to place or join what you chose. Used to put each VM in its subnet. Skip it and VMs stand in their resource groups instead.
+az graph query --graph-query '
+  resources
+  | where type in~ ("microsoft.network/networkinterfaces")
+  | project id, name, type, kind, location, resourceGroup, subscriptionId, ipConfigurations = properties.ipConfigurations, securityGroup = properties.networkSecurityGroup.id, virtualMachine = properties.virtualMachine.id
+  | order by id asc
+' --first 1000 --output json > network-interfaces.json
+
+# Reads your virtual machines: their names, resource groups, network interfaces and disks. And their identities' ids.
+# Used to draw each VM. Skip it and no VMs appear in the diagram.
+az graph query --graph-query '
+  resources
+  | where type in~ ("microsoft.compute/virtualmachines")
+  | project id, name, type, kind, location, resourceGroup, subscriptionId, networkInterfaces = properties.networkProfile.networkInterfaces, osDisk = properties.storageProfile.osDisk.managedDisk.id, dataDisks = properties.storageProfile.dataDisks, principalId = identity.principalId, userAssigned = identity.userAssignedIdentities
+  | order by id asc
+' --first 1000 --output json > virtual-machines.json
+
+# Reads which roles your apps and services have, and over what. Never those of people or groups.
+# Only to join what you chose. Used to show what each may use, with --all-links. Skip it and those links are missing.
+az graph query --graph-query '
+  authorizationresources
+  | where type =~ "microsoft.authorization/roleassignments"
+  | where tostring(properties.principalType) =~ "ServicePrincipal"
+  | project id, principalId = properties.principalId, roleDefinitionId = properties.roleDefinitionId, scope = properties.scope
+  | order by id asc
+' --first 1000 --output json > role-assignments.json
+
+# Reads the names of the roles there are, built in and your own.
+# Only to join what you chose. Used to label those links with the role. Skip it and they have no role's name.
+az graph query --graph-query '
+  authorizationresources
+  | where type =~ "microsoft.authorization/roledefinitions"
+  | project id, roleName = properties.roleName
+  | order by id asc
+' --first 1000 --output json > role-names.json

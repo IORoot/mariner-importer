@@ -23,7 +23,8 @@ const play = async ({ folder, steps }) => {
         out.set(`${step.name}.sh`, `${line.length > 66 ? line.replace(/ (?=--?[a-z])/g, ' \\\n  ') : line}\n`);
         out.set(`${step.name}.txt`, stderr);
         const file = step.args[step.args.indexOf('-o') + 1];
-        out.set(`${step.name}.mariner`, step.args.includes('-o') ? await readFile(join(at, file), 'utf8') : stdout);
+        // `--commands --dry-run` prints a script, not a diagram.
+        out.set(`${step.name}.${step.args.includes('--commands') ? 'script' : 'mariner'}`, step.args.includes('-o') ? await readFile(join(at, file), 'utf8') : stdout);
         if (step.name === 'tutorial-1') out.set(`${step.name}.json`, await readFile(join(at, `${file}.import.json`), 'utf8'));
       } else if (step.changes) {
         let text = await readFile(join(at, step.file), 'utf8');

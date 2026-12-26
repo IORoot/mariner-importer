@@ -1,0 +1,39 @@
+{
+  "count": 1,
+  "data": [
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-shop/providers/Microsoft.Network/loadBalancers/lb-web",
+      "name": "lb-web",
+      "type": "microsoft.network/loadbalancers",
+      "kind": "",
+      "location": "uksouth",
+      "resourceGroup": "rg-shop",
+      "subscriptionId": "00000000-0000-0000-0000-000000000001",
+      "frontends": [
+        {
+          "properties": {
+            "subnet": {
+              "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-shop/subnets/web"
+            }
+          }
+        }
+      ],
+      "backends": [
+        {
+          "properties": {
+            "backendIPConfigurations": [
+              {
+                "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-shop/providers/Microsoft.Network/networkInterfaces/nic-web-1/ipConfigurations/ipconfig1"
+              },
+              {
+                "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-shop/providers/Microsoft.Network/networkInterfaces/nic-web-2/ipConfigurations/ipconfig1"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "skip_token": null,
+  "total_records": 1
+}

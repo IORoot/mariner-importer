@@ -21,13 +21,13 @@ There is no `helm` or `kustomize` command. `kubernetes` works out what each fold
 
 ## What each one draws
 
-| | Terraform | Docker Compose | Kubernetes, Helm, Kustomize |
-|---|---|---|---|
-| **Platforms** | subscriptions, resource groups, networks, subnets | Docker host, networks | cluster, namespaces |
-| **Objects** | resources that stand by themselves | services, named volumes | workloads, ways in, volume claims |
-| **Links** | references, role assignments, peerings | settings, `depends_on`, `links`, volumes | routes, settings, volumes |
-| **People outside** | not drawn | published ports | routes and load balancers |
-| **Hidden unless asked for** | permissions, security groups, private DNS | telemetry, mounted folders | telemetry, ConfigMaps, Secrets, Jobs |
+| | Terraform | Docker Compose | Kubernetes, Helm, Kustomize | Azure |
+|---|---|---|---|---|
+| **Platforms** | subscriptions, resource groups, networks, subnets | Docker host, networks | cluster, namespaces | subscriptions, resource groups, networks, subnets |
+| **Objects** | resources that stand by themselves | services, named volumes | workloads, ways in, volume claims | what is running, with fittings folded in |
+| **Links** | references, role assignments, peerings | settings, `depends_on`, `links`, volumes | routes, settings, volumes | ids that resources hold, role assignments |
+| **People outside** | not drawn | published ports | routes and load balancers | not drawn |
+| **Hidden unless asked for** | permissions, security groups, private DNS | telemetry, mounted folders | telemetry, ConfigMaps, Secrets, Jobs | permissions, security groups, private DNS |
 
 ## Which options each one has
 
@@ -43,7 +43,7 @@ There is no `helm` or `kustomize` command. `kubernetes` works out what each fold
 | [`--values`](/importers/helm#values) | | | | ✓ | |
 | [`--set`](/importers/helm#set) | | | | ✓ | |
 
-An option given to the wrong importer is refused, rather than ignored.
+[Azure's options](/importers/azure#options) are on its own page. An option given to the wrong importer is refused, rather than ignored.
 
 ## What can't be imported yet
 

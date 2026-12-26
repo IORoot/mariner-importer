@@ -1,0 +1,21 @@
+{
+  "count": 2,
+  "data": [
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-network",
+      "name": "rg-network",
+      "type": "microsoft.resources/subscriptions/resourcegroups",
+      "location": "uksouth",
+      "subscriptionId": "00000000-0000-0000-0000-000000000001"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-shop",
+      "name": "rg-shop",
+      "type": "microsoft.resources/subscriptions/resourcegroups",
+      "location": "uksouth",
+      "subscriptionId": "00000000-0000-0000-0000-000000000001"
+    }
+  ],
+  "skip_token": null,
+  "total_records": 2
+}

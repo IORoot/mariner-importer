@@ -25,7 +25,7 @@ You gave one Compose file to import. Those options are for a folder.
 **--values and --set are for Helm charts, and there is none here.**\
 The folder has manifests or overlays, but no `Chart.yaml`. Check the folder.
 
-## About Azure commands
+## About Azure commands {#azure}
 
 **"*type*" isn't a type. Give Azure's name, such as microsoft.compute/virtualmachines, or one of: *names*.**\
 The value given to [`--types`](/reference/command#types) is neither a short name nor an Azure type.
@@ -49,7 +49,7 @@ Give one of the two: see [Azure](/importers/azure#draw).
 Writing the commands and drawing their results are two runs, with the commands run between them.
 
 **--*option* doesn't apply to --commands.**\
-`--output`, `--root`, `--all`, `--all-links` and `--partial` are about diagrams, and none is drawn.
+`--output`, `--root`, `--all`, `--all-links`, `--partial` and `--group-by` are about diagrams, and none is drawn.
 
 ## About Azure results
 
@@ -99,6 +99,9 @@ The folder of results is read as a whole.
 
 ***virtual-machines.json* is missing, so it wasn't read. Run its command again.**\
 Also said of a file that is empty, isn't JSON, can't be opened or doesn't hold results. See [Results that are missing](/importers/azure#missing).
+
+***virtual-machines.json* has more, but no skip token to fetch it with, so it wasn't read. Run its command again.**\
+Said with [`--partial`](/reference/command#partial), of a file whose skip token isn't one Azure would give. What the file does hold is drawn.
 
 ***virtual-machines.json* doesn't hold every result, so it wasn't read. Run its command again.**\
 Azure cut the result short without saying how to get the rest.

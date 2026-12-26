@@ -26,15 +26,16 @@ import {
 const HELP = `Usage: mariner-import <terraform|compose|kubernetes|azure> <folder> [options]
        mariner-import azure --commands <folder> [options]
 
-Reads a folder of infrastructure code and writes a Mariner diagram of it. Run it again to update the
-diagram: your own changes to it are kept. It never deploys anything, uses credentials or goes online.
+Reads a folder of infrastructure code, or of Azure results, and writes a Mariner diagram of it.
+Run it again to update the diagram: your own changes to it are kept. It never deploys anything,
+uses credentials or goes online.
 
   -o, --output <file>       The diagram to create or update; without it, the diagram is printed
-      --root <folder>       Import only this root, given from <folder>; repeatable
+      --root <folder>       Import only this root, given from <folder>; repeatable; not azure
       --all-links           Draw the links that are usually too many to read
       --all                 Draw the plumbing too, and all links
       --dry-run             Say what would change and write nothing
-      --force               Replace a diagram that has no import record
+      --force               Replace a diagram, losing your changes, or old Azure results
   -h, --help                Show this
 
 Terraform
@@ -52,7 +53,7 @@ Kubernetes manifests, Helm charts and Kustomize overlays
 
 Azure: the importer never runs az. It writes commands that only read, for you to run, then draws the folder.
 --types and the two after it narrow the commands or the folder. At a terminal, a folder with none of them asks what to draw.
-      --commands <folder>       Write commands.sh there, and run nothing
+      --commands <folder>       Write commands.sh and plan.json there, and run nothing
       --types <a,b>             Only these types, such as vm,nsg
       --resource-group <name>   Only this resource group; repeatable
       --subscription <id>       Only this subscription; repeatable

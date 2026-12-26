@@ -1,8 +1,6 @@
 # Documentation site for Mariner importer
 
-This branch holds only the documentation site, built with [VitePress](https://vitepress.dev). The importer's code is on `main`. The two share no history, so do not merge one into the other.
-
-The checks run the importer itself, so keep a checkout of `main` beside this one, as `../mariner-importer`, with its packages installed. `MARINER_IMPORTER` says where it is if it is somewhere else. Helm and kubectl are needed too.
+The documentation site, built with [VitePress](https://vitepress.dev). It is in the importer's repository, and its checks run the importer in the folder above, so install that with `pnpm install` first. `MARINER_IMPORTER` names another checkout. Helm and kubectl are needed too.
 
 | Command | Does |
 |---|---|
