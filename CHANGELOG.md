@@ -10,6 +10,7 @@ Built with Mariner.js 0.5.4.
 - Draws the results of those commands with `azure <folder>`: subscriptions, resource groups, networks and subnets, with each thing where it stands.
 - Joins what is drawn from Azure with links, such as peerings, back ends, private endpoints and disks, and ends each summary with what the commands can't show.
 - Updates an Azure diagram, keeping your changes. Only what has really gone from Azure is removed, not what wasn't read, and nothing already there moves.
+- Stands things from Azure that have no links in a grid, instead of one long column, in a new diagram.
 
 ### Bug fixes
 

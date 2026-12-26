@@ -74,9 +74,7 @@ const planned = async (
     files.some(({ asked }) => asked.resourceGroups || asked.notResourceGroups || asked.neededOnly) ||
     azureCommands().files.some((file) => !files.some((one) => one.file === file));
   return {
-    files: files.length
-      ? files
-      : azureCommands().files.map((file) => ({ file, isNeededOnly: false, isNamed: false })),
+    files: files.length ? files : azureCommands().files.map((file) => ({ file, isNeededOnly: false, isNamed: false })),
     isNarrowed,
   };
 };

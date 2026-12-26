@@ -8,6 +8,10 @@ import { readLine } from "./lines.ts";
 /** A line Mariner always refuses, so that it stops there: before it lays anything out. */
 const STOP = "?";
 
+/** The same Source with its Links blanked, to keep line numbers: what Mariner reads quickly however many there are. */
+export const withoutLinks = (lines: readonly string[]): string =>
+  lines.map((line) => (readLine(line).kind === "link" ? "" : line)).join("\n");
+
 export const checkSource = async (source: string): Promise<void> => {
   const lines = source.trimEnd().split("\n");
   const read = lines.map(readLine);
@@ -17,8 +21,8 @@ export const checkSource = async (source: string): Promise<void> => {
   const isStop = refusal instanceof ParseError && refusal.line === lines.length + 1;
   if (!isStop) throw refusal instanceof Error ? refusal : new Error("Mariner read something it should have refused.");
 
-  // What only the whole shows: braces, placements and what stands on what. Links are blanked to keep line numbers.
-  await parse(lines.map((line, at) => (read[at]!.kind === "link" ? "" : line)).join("\n"));
+  // What only the whole shows: braces, placements and what stands on what.
+  await parse(withoutLinks(lines));
 
   const ids = new Set(read.flatMap((line) => (line.kind === "node" ? line.id : [])));
   read.forEach((line, at) => {

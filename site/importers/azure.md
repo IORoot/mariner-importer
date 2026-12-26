@@ -36,7 +36,7 @@ mariner-import azure ./azure -o live.mariner
 
 The summary counts what was kept for not being read. A link is only removed or changed by an import of everything: all the commands, not narrowed, each one finished. Otherwise it goes only if one of its ends does.
 
-**Nothing moves.** A node stays where it is, even if Azure now has it elsewhere, unless the platform it was on has gone. A virtual machine first drawn without its network interface stays in its resource group. To draw it where it now is, delete the node, [bring it back](/learn/keeping-up-to-date#deleting) and import again.
+**Nothing moves.** A node in a grid stays in its place when the one it was placed beside is removed. A node stays where it is, even if Azure now has it elsewhere, unless the platform it was on has gone. A virtual machine first drawn without its network interface stays in its resource group. To draw it where it now is, delete the node, [bring it back](/learn/keeping-up-to-date#deleting) and import again.
 
 ::: warning
 Azure leaves out what you have no permission to read, without saying so, which looks the same as deletion. The summary lists everything removed. Use [`--dry-run`](/reference/command#dry-run) to see it first.
@@ -56,6 +56,14 @@ Azure leaves out what you have no permission to read, without saying so, which l
 | a type Mariner [has no drawing for](/reference/azure-types) | a rectangle with its name and type, counted in the summary |
 
 Fittings such as network interfaces, public IPs, route tables and extensions are counted under *Not drawn*. So is a resource group with nothing drawn in it.
+
+## Where things stand {#arranged}
+
+Mariner puts things with no links in one long column, so a new diagram stands them in a grid, one in each platform. What has a link, on it or on anything in it, is placed by Mariner, and the grid stands below one of those. Subscriptions stand side by side.
+
+Two linked things that Mariner puts far apart still leave a gap between them.
+
+The grid is made once. Anything that [an update](#again) adds is placed by Mariner.
 
 ## Links {#links}
 
