@@ -46,10 +46,10 @@ export const readingOf = (results: Results): Reading => {
   const { subscriptions, groups, rows, finished, isWhole } = results;
   // Everything there is in the results, whether or not this import draws it.
   const everything = { all: true, allLinks: true };
-  const full = drawAzure(
-    { ...results, rows: rows.map(({ row }) => ({ row, isNeededOnly: false, isNamed: false })) },
-    everything,
-  );
+  const whole = { ...results, rows: rows.map(({ row }) => ({ row, isNeededOnly: false, isNamed: false })) };
+  const full = drawAzure(whole, everything);
+  // The Links that stand for where things are, too: they are still so however the diagram is grouped.
+  const grouped = drawAzure(whole, { ...everything, groupBy: "resource-group" });
   const ids = [...groups, ...rows.map(({ row }) => row)].flatMap((one) => asText(one.id)?.toLowerCase() ?? []);
   const there = new Set([...full.nodes.map((node) => node.key), ...ids]);
   // A login that can't see a subscription gets nothing back from it, and isn't told.
@@ -70,7 +70,7 @@ export const readingOf = (results: Results): Reading => {
       const isAsked = sub !== undefined && seen.has(sub) && finished.some((asked) => asks(asked, type, group));
       return isAsked ? "gone" : "unread";
     },
-    links: new Set(full.links.map((link) => link.key)),
+    links: new Set([...full.links, ...grouped.links].map((link) => link.key)),
     isWhole,
     unnamed: new Set(
       full.nodes.flatMap((node) =>

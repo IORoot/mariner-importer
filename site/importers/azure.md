@@ -41,6 +41,22 @@ What isn't chosen still places what is, so a virtual machine stays in its subnet
 
 Choosing fewer parts than last time [removes nothing](#again) from a diagram. It is not remembered, so give the options again, or untick the same, to leave the same things out of what is new.
 
+## Group by resource group {#group-by}
+
+The diagram shows what is in which network. To see who owns what instead:
+
+```sh
+mariner-import azure ./azure --group-by resource-group -o live.mariner
+```
+
+Everything but subnets then stands in its own resource group. What would have stood in a subnet is joined to it by a link, `---`. A NAT gateway, and a bastion that names only its network, stand in their resource group too.
+
+The [import record](/learn/keeping-up-to-date#import-record) remembers the choice, so an update doesn't need the option. Give the other one, [`--group-by`](/reference/command#group-by) `network` or `resource-group`, and the update moves things to match, the one time that [something already there moves](#again). Your own changes are kept:
+
+- what you moved to another platform, or placed with `at:`, stays where you put it
+- a link of this kind that you deleted stays deleted
+- nothing that wasn't read is removed. If what says which subnet a thing is in wasn't read, moving to `resource-group` leaves it in its subnet until an import that reads it. Moving to `network` leaves it in its resource group, with its link
+
 ## Import again {#again}
 
 ```sh
@@ -61,7 +77,7 @@ mariner-import azure ./azure -o live.mariner
 
 The summary counts what was kept for not being read. A link is only removed or changed by an import of everything: all the commands, not narrowed, each one finished, with nothing left out of the results. Otherwise it goes only if one of its ends does.
 
-**Nothing moves.** A node in a grid stays in its place when the one it was placed beside is removed. A node stays where it is, even if Azure now has it elsewhere, unless the platform it was on has gone. A virtual machine first drawn without its network interface stays in its resource group. To draw it where it now is, delete the node, [bring it back](/learn/keeping-up-to-date#deleting) and import again.
+**Nothing moves**, unless you [change the grouping](#group-by). A node in a grid stays in its place when the one it was placed beside is removed. A node stays where it is, even if Azure now has it elsewhere, unless the platform it was on has gone. A virtual machine first drawn without its network interface stays in its resource group. To draw it where it now is, delete the node, [bring it back](/learn/keeping-up-to-date#deleting) and import again.
 
 ::: warning
 Azure leaves out what you have no permission to read, without saying so, which looks the same as deletion. The summary lists everything removed. Use [`--dry-run`](/reference/command#dry-run) to see it first.

@@ -33,6 +33,7 @@ Options can go anywhere after the command. Write a value after a space or an equ
 | [`--types <a,b>`](#types) | `azure` | ✓ |
 | [`--resource-group <name>`](#resource-group) | `azure` | ✓ |
 | [`--subscription <id>`](#subscription) | `azure` | ✓ |
+| [`--group-by <how>`](#group-by) | `azure` | ✓ |
 
 ## Options for every import type {#every-import-type}
 
@@ -121,7 +122,7 @@ Read `commands.sh`, then run it where `az` is logged in. Every `az` command in i
 - The results hold names, ids and network details. Keep them out of a repository.
 - A folder that already holds results is refused, unless [`--force`](#force) is given, which removes the ones about to be asked for again.
 
-With [`--dry-run`](#dry-run) the script is printed and nothing is written. `--output`, `--root`, `--all` and `--all-links` don't apply.
+With [`--dry-run`](#dry-run) the script is printed and nothing is written. `--output`, `--root`, `--all`, `--all-links` and `--group-by` don't apply.
 
 Each of the next three narrows what [`--commands`](#commands) asks for, and what [is drawn from a folder](/importers/azure#part).
 
@@ -147,6 +148,14 @@ Only this subscription, by its id.
 
 ```sh
 mariner-import azure --commands ./azure --subscription 00000000-0000-0000-0000-000000000000
+```
+
+### `--group-by` {#group-by}
+
+What things [stand in](/importers/azure#group-by): `network`, the default, or `resource-group`. It is for drawing a folder, and the import record remembers it.
+
+```sh
+mariner-import azure ./azure --group-by resource-group -o live.mariner
 ```
 
 ## What it prints

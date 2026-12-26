@@ -200,7 +200,11 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
   const page = new Page(existing?.source);
   const before = carried(existing?.record ?? emptyRecord(), infrastructure);
   const wanted = new Map(infrastructure.nodes.map((node) => [node.key, node]));
-  const { reading } = infrastructure;
+  const { reading, groupBy } = infrastructure;
+  const isRegrouped = existing !== undefined && existing.record.groupBy !== groupBy;
+  const wantedLinks = new Set(infrastructure.links.map((link) => link.key));
+  /** The ids of what has moved because of how the diagram is grouped. */
+  const regrouped = new Set<string>();
   const changes = {
     added: [] as string[],
     removed: [] as string[],
@@ -255,6 +259,26 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
       return id !== undefined && parentsBefore.get(id) === (node.parent && idOf.get(node.parent)) ? [key] : [];
     }),
   );
+
+  /** Whether a thing that is read moves to where the grouping now has it, though nothing moves otherwise. */
+  const regroups = ({ key, parent }: ImportedNode): boolean => {
+    const recorded = before.nodes[key];
+    if (!reading || !recorded?.parent || recorded.parent === parent || !unmoved.has(key)) return false;
+    // Placed by hand is moved by the author.
+    if (splitAttributes(lineOf(key)!.attributes ?? "").some((one) => one.startsWith("at:"))) return false;
+    if (groupBy === undefined) return isRegrouped;
+    // Leaving a Platform with no Link to it would lose where it was, if that wasn't read this time.
+    return reading.isWhole || wantedLinks.has([key, recorded.parent].sort().join(" & "));
+  };
+  /** Whether one of two ids on the page stands on the other. */
+  const isNested = (a: string, b: string) => {
+    const parents = page.parents();
+    const isOn = (inner: string, outer: string) => {
+      for (let at = parents.get(inner); at; at = parents.get(at)) if (at === outer) return true;
+      return false;
+    };
+    return isOn(a, b) || isOn(b, a);
+  };
 
   // What isn't among the Nodes but stays: not gone, or a Platform with something on it that isn't.
   const staying = new Set<string>();
@@ -311,7 +335,7 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
       platforms.add(node.parent);
       // New, or about to move because its Platform has gone.
       const recorded = before.nodes[node.key];
-      const arrives = !recorded || (recorded.parent !== undefined && removed.has(recorded.parent));
+      const arrives = !recorded || (recorded.parent !== undefined && removed.has(recorded.parent)) || regroups(node);
       if (arrives && (!platforms.has(node.key) || filled.has(node.key))) filled.add(node.parent);
     }
   for (const node of infrastructure.nodes) {
@@ -347,9 +371,11 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
         isChanged = true;
       }
       // Where reading may have missed something, only a Platform that has gone moves what stood on it.
-      const stays = reading && !(recorded.parent && removed.has(recorded.parent));
+      const isRegrouping = regroups(node);
+      const stays = reading && !isRegrouping && !(recorded.parent && removed.has(recorded.parent));
       if (!stays && unmoved.has(key) && page.parents().get(line.id) !== (parent && idOf.get(parent))) {
         page.move(line, lineOf(parent));
+        if (isRegrouping) regrouped.add(line.id);
         isChanged = true;
       }
       if (isChanged) changes.changed.push(said(node));
@@ -380,11 +406,12 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
     if (existing) changes.added.push(said(node));
   }
 
-  const wantedLinks = new Set(infrastructure.links.map((link) => link.key));
   for (const [key, link] of Object.entries(before.links)) {
     if (wantedLinks.has(key) || cut.has(key)) continue;
     const line = page.link(link.id);
-    if (reading) {
+    // A thing now stands on what this joined it to, which says the same.
+    const isStoodOn = line?.to && (regrouped.has(line.from) || regrouped.has(line.to)) && isNested(line.from, line.to);
+    if (reading && !isStoodOn) {
       const ends = line ? [line.from, line.to] : [];
       const isHeld = [...staying].some((one) => ends.includes(idOf.get(one)!));
       if (!reading.isWhole || reading.links.has(key) || isHeld) {
@@ -416,7 +443,8 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
       links[key] = { id: recorded.id, ...entry };
     } else if (recorded || !start || !end) {
       links[key] = { id: recorded?.id ?? freeId(`link-${start ?? "gone"}-${end ?? "gone"}`), ...entry, deleted: true };
-    } else {
+    } else if (!(reading && isNested(start, end))) {
+      // Not to what it still stands on; that comes when it moves.
       const id = freeId(`link-${start}-${end}`);
       page.addLink({ kind: "link", text: linkText(id, start, end, entry), from: start, to: end, id });
       links[key] = { id, ...entry };
@@ -429,7 +457,7 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
   const isSame = existing && source.trimEnd() === existing.source.trimEnd();
   return {
     source: isSame ? existing.source : source,
-    record: { ...emptyRecord(), importType: infrastructure.importType, nodes, links },
+    record: { ...emptyRecord(), importType: infrastructure.importType, ...(groupBy && { groupBy }), nodes, links },
     changes,
   };
 };
