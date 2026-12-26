@@ -54,6 +54,12 @@ It gives:
 
 The script that [`--commands`](/reference/command#commands) writes, its plan, and the names of the files that running it leaves, with [`AzureCommandOptions`](#AzureCommandOptions). It writes and runs nothing. It is not an [import](/learn/what-an-import-is#import): [`importAzure`](#importAzure) draws what running it leaves.
 
+### `MoreAzureResults` {#MoreAzureResults}
+
+<<< @/examples/out/signature-MoreAzureResults.ts
+
+Thrown by [`importAzure`](#importAzure) and [`readAzure`](#readAzure) when results [stopped before the last one](/importers/azure#pages). It is an [`ImportError`](#ImportError). `script` is the `commands.sh` that fetches only the rest: save it over the first one, run it, and import again. The library writes nothing itself. With the `partial` option it isn't thrown. Like other [messages](/learn/what-an-import-is#summary), its `message` says what to put right.
+
 ### `AzureCommandOptions` {#AzureCommandOptions}
 
 <<< @/examples/out/signature-AzureCommandOptions.ts
@@ -81,6 +87,7 @@ The paths are the same as [the command's](/reference/command#every-import-type):
 | `types` | [`--types`](/reference/command#types) |
 | `resourceGroups` | [`--resource-group`](/reference/command#resource-group) |
 | `subscriptions` | [`--subscription`](/reference/command#subscription) |
+| `partial` | [`--partial`](/reference/command#partial) |
 | `pick` | the [list at a terminal](/importers/azure#part). It is given a list of `{ of, name, count }`, where `of` is `type` or `resource-group`, and returns those to leave out. It isn't called if any of the three above is given |
 
 ### `TerraformOptions` {#TerraformOptions}

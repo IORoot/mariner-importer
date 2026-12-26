@@ -6,6 +6,7 @@ Built with Mariner.js 0.5.4.
 
 ### New features
 
+- Fetches Azure results that come in several pages: `commands.sh` is rewritten with the commands for the rest until everything is read, and `--partial` draws what there is.
 - Writes read-only `az` commands for you to run against Azure, with `azure --commands`. The importer never runs `az`.
 - Draws the results of those commands with `azure <folder>`: subscriptions, resource groups, networks and subnets, with each thing where it stands.
 - Joins what is drawn from Azure with links, such as peerings, back ends, private endpoints and disks, and ends each summary with what the commands can't show.

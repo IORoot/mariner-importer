@@ -181,7 +181,7 @@ test("a file that is missing, empty or not JSON is named, and the rest is drawn"
 
 test("results with more to come stop the import", async () => {
   await results({ disks: JSON.stringify({ data: [], skip_token: "abc" }) });
-  await expect(importAzure(at)).rejects.toThrow("disks.json stopped before the last result");
+  await expect(importAzure(at)).rejects.toThrow("There is more to fetch after disks.json");
 });
 
 test("says so if there is no folder, or nothing has been run", async () => {
@@ -518,10 +518,10 @@ test("what an identity may use, its own or a shared one, is an arrow labelled wi
   ]);
 });
 
-test("role names cut short don't stop the import", async () => {
+test("role names cut short don't cost the drawing, with --partial", async () => {
   const files = permitted();
   await results({ ...files, "role-names": JSON.stringify({ data: [], skip_token: "more" }) });
-  const { source, notes } = await importAzure(at, { allLinks: true });
+  const { source, notes } = await importAzure(at, { allLinks: true, partial: true });
   expect(await joins(source)).toContain("app --> vault : Unnamed role");
-  expect(notes.warnings.join()).toContain("role-names.json doesn't hold every result");
+  expect(notes.warnings.join()).toMatch(/role-names\.2-[0-9a-f]{8}\.json is missing/);
 });

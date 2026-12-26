@@ -8,7 +8,7 @@ import { readingOf } from "./reading.ts";
 export type { AzureOptions };
 
 export const readAzure = async (folder: string, options: AzureOptions = {}): Promise<Infrastructure> => {
-  const results = await readResults(folder);
+  const results = await readResults(folder, options.partial);
   const chosen = await chooseFrom(results, options);
   const drawn = drawAzure(chosen.results, options);
   const noPlan = "plan.json doesn't say what was asked for, so an update removes nothing.";

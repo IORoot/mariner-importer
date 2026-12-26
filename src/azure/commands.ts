@@ -26,6 +26,8 @@ interface Command {
   readonly command: string;
   /** What `plan.json` says this file was asked for. */
   readonly asked: Readonly<Record<string, unknown>>;
+  /** The same question, from where `token` says the last answer stopped. */
+  readonly page?: (token: string, into: string) => string;
 }
 
 /** One word to the shell, whatever is in it. */
@@ -33,11 +35,11 @@ const shellWord = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
 const kqlList = (values: readonly string[]) => values.map((value) => `"${value}"`).join(", ");
 
-const graph = (lines: readonly string[], subscriptions: readonly string[], file: string): string =>
+const graph = (lines: readonly string[], subscriptions: readonly string[], file: string, token?: string): string =>
   [
     "az graph query --graph-query '",
     ...lines.map((line, at) => `  ${at ? "| " : ""}${line}`),
-    `'${subscriptions.length ? ` --subscriptions ${subscriptions.map(shellWord).join(" ")}` : ""} --first 1000 --output json > ${file}`,
+    `'${subscriptions.length ? ` --subscriptions ${subscriptions.map(shellWord).join(" ")}` : ""} --first 1000${token ? ` --skip-token ${shellWord(token)}` : ""} --output json > ${file}`,
   ].join("\n");
 
 /** The chosen kinds, each with the types asked of it, and the chosen types that are no kind's. */
@@ -116,12 +118,9 @@ const commandsFor = ({ types = [], resourceGroups = [], subscriptions = [] }: Az
     asked: Command["asked"],
     narrowedTo: readonly string[] = ids,
   ): void => {
-    commands.push({
-      file: `${file}.json`,
-      comment,
-      command: graph([...lines, "order by id asc"], narrowedTo, `${file}.json`),
-      asked,
-    });
+    const page = (token: string | undefined, into: string) =>
+      graph([...lines, "order by id asc"], narrowedTo, into, token);
+    commands.push({ file: `${file}.json`, comment, command: page(undefined, `${file}.json`), asked, page });
   };
 
   query(
@@ -261,17 +260,10 @@ export const RESULT_FILES: readonly string[] = [
   "role-names",
 ].map((name) => `${name}.json`);
 
-/** The script to read and run, the plan of what it asks for, and the files it will write. */
-export const azureCommands = (
-  options: AzureCommandOptions = {},
-): {
-  readonly script: string;
-  readonly plan: string;
-  readonly files: readonly string[];
-} => {
-  const commands = commandsFor(options);
-  const step = (first: string, second: string, command: string) => `# ${first}\n# ${second}\n${command}`;
-  const script = [
+const step = (first: string, second: string, command: string) => `# ${first}\n# ${second}\n${command}`;
+
+const scriptOf = (steps: readonly string[]) =>
+  `${[
     `#!/bin/sh\n${SCRIPT_MARK} Read it before you run it: every az command in it only reads.\n# It needs the resource-graph extension: az extension add --name resource-graph`,
     step(
       "Goes to the folder this script is in.",
@@ -283,17 +275,73 @@ export const azureCommands = (
       "Without this, a missing one may be added to your machine unasked.",
       "export AZURE_EXTENSION_USE_DYNAMIC_INSTALL=no",
     ),
-    ...commands.map(({ comment: [reads, use], command }) => step(reads, use, command)),
-  ].join("\n\n");
+    ...steps,
+  ].join("\n\n")}\n`;
+
+/** A page of results still to be fetched: the file it follows on from, the token from there, and its own file. */
+export interface NextPage {
+  readonly first: string;
+  readonly after: string;
+  readonly number: number;
+  readonly token: string;
+  readonly into: string;
+}
+
+/**
+ * A skip token comes from a file, and ends up in a script that the user runs. Azure's are base64: nothing else is
+ * let through, so none can end its quotes, be read by az as an option, or name a file for az to load (`@`).
+ */
+export const isSkipToken = (token: unknown): token is string =>
+  typeof token === "string" && /^[A-Za-z0-9+/=_][A-Za-z0-9+/=_-]{0,16383}$/.test(token);
+
+/**
+ * Where a further page is saved. The name is different for each writing of the commands and each token, so that a
+ * page left from before is never taken for one of these results, nor written over. FNV-1a.
+ */
+export const pageFile = (first: string, number: number, written: string, token: string): string => {
+  let hash = 0x811c9dc5;
+  for (const char of `${written} ${token}`) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193);
+  return first.replace(/json$/, `${number}-${(hash >>> 0).toString(16).padStart(8, "0")}.json`);
+};
+
+/** The script that fetches only these pages, for results asked for with `options`. */
+export const nextPageScript = (options: AzureCommandOptions, pages: readonly NextPage[]): string => {
+  const commands = commandsFor(options);
+  return scriptOf(
+    pages.map(({ first, after, number, token, into }) => {
+      const command = commands.find((one) => one.file === first);
+      if (!command?.page || !isSkipToken(token))
+        throw new ImportError(`plan.json doesn't fit ${first}. Write the commands again with --commands and --force.`);
+      return step(
+        `Page ${number}. ${command.comment[0]}`,
+        `The results didn't all fit in ${after}. Skip it and only --partial draws the folder.`,
+        command.page(token, into),
+      );
+    }),
+  );
+};
+
+/** The script to read and run, the plan of what it asks for, and the files it will write. */
+export const azureCommands = (
+  options: AzureCommandOptions = {},
+): {
+  readonly script: string;
+  readonly plan: string;
+  readonly files: readonly string[];
+} => {
+  const commands = commandsFor(options);
+  const script = scriptOf(commands.map(({ comment: [reads, use], command }) => step(reads, use, command)));
   const plan = {
     version: 1,
+    written: new Date().toISOString(),
     ...(options.subscriptions?.length && { subscriptions: options.subscriptions }),
     // A fitting named here is drawn.
     ...(options.types?.length && { types: options.types }),
+    ...(options.resourceGroups?.length && { resourceGroups: options.resourceGroups }),
     results: commands.map(({ file, asked }) => ({ file, ...asked })),
   };
   return {
-    script: `${script}\n`,
+    script,
     plan: `${JSON.stringify(plan, null, 2)}\n`,
     files: commands.map(({ file }) => file),
   };

@@ -46,7 +46,7 @@ Give one of the two: see [Azure](/importers/azure#draw).
 Writing the commands and drawing their results are two runs, with the commands run between them.
 
 **--*option* doesn't apply to --commands.**\
-`--output`, `--root`, `--all` and `--all-links` are about diagrams, and none is drawn.
+`--output`, `--root`, `--all`, `--all-links` and `--partial` are about diagrams, and none is drawn.
 
 ## About Azure results
 
@@ -56,8 +56,23 @@ The path is wrong, or is a file.
 **There are no results in *folder*. Run sh *folder*/commands.sh where az is logged in, then import the folder.**\
 None of the result files is there, or none holds results.
 
-***files* stopped before the last result, and fetching the rest isn't built yet. Ask for less, with --commands and --types or --resource-group, and run the commands again.**\
-Azure gives at most 1,000 things at a time.
+**There is more to fetch after *files*, so nothing was drawn. *script* now has only the commands for the rest. Run sh *script* where az is logged in, then import the folder again. Or draw what there is with --partial.**\
+Azure gives at most 1,000 things at a time. See [Results that come in pages](/importers/azure#pages).
+
+**There is more to fetch after *files*, so nothing was drawn. Without --dry-run, *script* is rewritten with the commands for the rest.**\
+[`--dry-run`](/reference/command#dry-run) writes nothing, so the commands weren't rewritten.
+
+**There is more to fetch after *files*, so nothing was drawn. *script* is one the importer didn't write, so it was left. Move it away.**\
+Move that `commands.sh` elsewhere and import again.
+
+***file* says there is more, but its skip token isn't one Azure would give. Write the commands again with --commands and --force, or draw what there is with --partial.**\
+The token goes into a script that you run, so anything unusual is refused. The file has been damaged or changed.
+
+**There is more to fetch, but plan.json doesn't say what was asked for. Write the commands again with --commands, or draw what there is with --partial.**\
+The rest is asked for with the same question as the first page, which `plan.json` records.
+
+**plan.json doesn't fit *file*. Write the commands again with --commands and --force.**\
+`plan.json` has been changed, or isn't the one these results came from.
 
 **Nothing in the results is of the type "*type*". There are: *types*.**\
 The value given to [`--types`](/reference/command#types) is a type, but the folder has none of it. The message lists what there is. If it should be there, check that its [command](/reference/command#commands) was run.

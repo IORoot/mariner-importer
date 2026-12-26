@@ -2,7 +2,15 @@
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { ImportError } from "../infrastructure.ts";
-import { azureCommands, RESULT_FILES } from "./commands.ts";
+import {
+  type AzureCommandOptions,
+  azureCommands,
+  isSkipToken,
+  type NextPage,
+  nextPageScript,
+  pageFile,
+  RESULT_FILES,
+} from "./commands.ts";
 
 /** One thing as Azure describes it. Only that it is an object is certain. */
 export type Row = Readonly<Record<string, unknown>>;
@@ -55,6 +63,15 @@ const parsed = async (path: string): Promise<{ readonly json: unknown } | { read
   }
 };
 
+/** Results that stopped before the last one. `script` fetches what is left, and nothing else. */
+export class MoreAzureResults extends ImportError {
+  readonly script: string;
+  constructor(files: readonly string[], script: string) {
+    super(`There is more to fetch after ${files.join(", ")}, so nothing was drawn.`);
+    this.script = script;
+  }
+}
+
 interface Planned {
   readonly file: string;
   readonly isNeededOnly: boolean;
@@ -63,6 +80,17 @@ interface Planned {
   readonly asked?: Row;
 }
 
+/**
+ * What the commands were written with, from the plan; nothing if it can't be relied on. The values are checked
+ * again where the commands are made.
+ */
+const optionsOf = (plan: Row): AzureCommandOptions | undefined => {
+  const lists = [plan.types, plan.resourceGroups, plan.subscriptions].map((value) => value ?? []);
+  if (!lists.every((list) => Array.isArray(list) && list.every((one) => typeof one === "string"))) return undefined;
+  const [types, resourceGroups, subscriptions] = lists as string[][];
+  return { types: types!, resourceGroups: resourceGroups!, subscriptions: subscriptions! };
+};
+
 /** What `plan.json` says was asked for, or else what the commands ask for when nothing narrows them. */
 const planned = async (
   folder: string,
@@ -70,6 +98,8 @@ const planned = async (
   readonly files: readonly Planned[];
   readonly isNarrowed: boolean;
   readonly types: readonly string[];
+  readonly written: string;
+  readonly options: AzureCommandOptions | undefined;
 }> => {
   const plan = await parsed(join(folder, "plan.json"));
   const json = "json" in plan ? asRow(plan.json) : {};
@@ -88,67 +118,105 @@ const planned = async (
     files: files.length ? files : azureCommands().files.map((file) => ({ file, isNeededOnly: false, isNamed: false })),
     isNarrowed,
     types: Array.isArray(json.types) ? json.types.flatMap((one) => asText(one) ?? []) : [],
+    written: asText(json.written) ?? "",
+    options: optionsOf(json),
   };
 };
 
-export const readResults = async (folder: string): Promise<Results> => {
+/** One page of results, or why it isn't one. */
+const pageAt = async (
+  path: string,
+  isAccounts: boolean,
+): Promise<
+  { readonly data: unknown[]; readonly token: unknown; readonly total: unknown } | { readonly why: string }
+> => {
+  const result = await parsed(path);
+  if ("why" in result) return result;
+  // `az account list` prints an array; `az graph query` an object with the rows in `data`.
+  const { data, skip_token: token, total_records: total } = asRow(result.json);
+  const rows = isAccounts ? result.json : data;
+  return Array.isArray(rows) ? { data: rows, token, total } : { why: "doesn't hold results" };
+};
+
+/** With `partial`, draws what there is rather than asking for the rest. */
+export const readResults = async (folder: string, partial = false): Promise<Results> => {
   const isFolder = await stat(folder).then(
     (one) => one.isDirectory(),
     () => false,
   );
   if (!isFolder) throw new ImportError(`There is no folder at ${folder}.`);
   let subscriptions: Row[] = [];
-  let groups: Row[] = [];
-  let assignments: Row[] = [];
-  let roles: Row[] = [];
-  const short: (readonly [string, string])[] = [];
+  const groups: Row[] = [];
+  const assignments: Row[] = [];
+  const roles: Row[] = [];
   const rows: ({ row: Row } & Asked)[] = [];
   const unread: (readonly [string, string])[] = [];
-  const unfinished: string[] = [];
+  const left: NextPage[] = [];
   const finished: Row[] = [];
   let read = 0;
-  const { files, isNarrowed, types } = await planned(folder);
+  const { files, isNarrowed, types, written, options } = await planned(folder);
+  const hasPlan = files.some((one) => one.asked);
   for (const { file, isNeededOnly, isNamed, asked } of files) {
-    const result = await parsed(join(folder, file));
-    if ("why" in result) {
-      unread.push([file, result.why]);
-      continue;
+    const data: unknown[] = [];
+    let at = file;
+    let next: NextPage | undefined;
+    let total: unknown;
+    let why: string | undefined;
+    // A page that is missing ends this, at the latest.
+    for (let number = 1; ; number++) {
+      const page = await pageAt(join(folder, at), file === "subscriptions.json");
+      if ("why" in page) {
+        why = page.why;
+        break;
+      }
+      for (const row of page.data) data.push(row);
+      total = page.total;
+      next = undefined;
+      if (page.token == null) break;
+      if (!isSkipToken(page.token)) {
+        if (partial) why = "has more, but no skip token to fetch it with";
+        else
+          throw new ImportError(
+            `${at} says there is more, but its skip token isn't one Azure would give. Write the commands again with --commands and --force, or draw what there is with --partial.`,
+          );
+        break;
+      }
+      const into = pageFile(file, number + 1, written, page.token);
+      next = { first: file, after: at, number: number + 1, token: page.token, into };
+      at = into;
     }
-    // `az account list` prints an array; `az graph query` an object with the rows in `data`.
-    const isAccounts = file === "subscriptions.json";
-    const data = isAccounts ? result.json : asRow(result.json).data;
-    if (!Array.isArray(data)) {
-      unread.push([file, "doesn't hold results"]);
-      continue;
-    }
+    if (next) left.push(next);
     // Azure can cut a result short and give no token for the rest.
-    const { total_records: total, skip_token: token } = asRow(result.json);
-    if (token == null && typeof total === "number" && total > data.length) {
+    else if (!why && typeof total === "number" && total > data.length) {
       unread.push([file, "doesn't hold every result"]);
       continue;
     }
+    if (why) unread.push([at, why]);
+    // The first page is all there is to go on.
+    if (why && at === file) continue;
     read++;
-    // Missing role names only cost labels, so they don't stop the import.
-    const isCut = asRow(result.json).skip_token != null;
-    if (isCut && file === "role-names.json") short.push([file, "doesn't hold every result"]);
-    else if (isCut) unfinished.push(file);
-    if (asked && !isCut) finished.push(asked);
-    if (isAccounts) subscriptions = asRows(data);
-    else if (file === "resource-groups.json") groups = asRows(data);
-    else if (file === "role-assignments.json") assignments = asRows(data);
-    else if (file === "role-names.json") roles = asRows(data);
-    else for (const row of asRows(data)) rows.push({ row, isNeededOnly, isNamed });
+    if (asked && !why) finished.push(asked);
+    const found = asRows(data);
+    if (file === "subscriptions.json") subscriptions = found;
+    else if (file === "resource-groups.json") for (const row of found) groups.push(row);
+    else if (file === "role-assignments.json") for (const row of found) assignments.push(row);
+    else if (file === "role-names.json") for (const row of found) roles.push(row);
+    else for (const row of found) rows.push({ row, isNeededOnly, isNamed });
   }
   if (!read)
     throw new ImportError(
       `There are no results in ${folder}. Run sh ${join(folder, "commands.sh")} where az is logged in, then import the folder.`,
     );
-  if (unfinished.length)
-    throw new ImportError(
-      `${unfinished.join(", ")} stopped before the last result, and fetching the rest isn't built yet. Ask for less, with --commands and --types or --resource-group, and run the commands again.`,
+  if (left.length && !partial) {
+    if (!hasPlan || !options)
+      throw new ImportError(
+        "There is more to fetch, but plan.json doesn't say what was asked for. Write the commands again with --commands, or draw what there is with --partial.",
+      );
+    throw new MoreAzureResults(
+      left.map((one) => one.after),
+      nextPageScript(options, left),
     );
+  }
   const isWhole = !isNarrowed && finished.length === files.length;
-  const hasPlan = files.some((one) => one.asked);
-  unread.push(...short);
   return { subscriptions, groups, assignments, roles, rows, types, unread, finished, isWhole, hasPlan };
 };

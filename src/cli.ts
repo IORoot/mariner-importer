@@ -18,6 +18,7 @@ import {
   importKubernetes,
   importTerraform,
   type ImportType,
+  MoreAzureResults,
   readRecord,
   writeRecord,
 } from "./index.ts";
@@ -54,7 +55,8 @@ The last three narrow the commands or the folder. At a terminal, a folder with n
       --commands <folder>       Write commands.sh there, and run nothing
       --types <a,b>             Only these types, such as vm,nsg
       --resource-group <name>   Only this resource group; repeatable
-      --subscription <id>       Only this subscription; repeatable`;
+      --subscription <id>       Only this subscription; repeatable
+      --partial                 Draw a folder that hasn't all the results`;
 
 /** The options that only some import types have. */
 const ONLY = {
@@ -69,6 +71,7 @@ const ONLY = {
   types: "azure",
   "resource-group": "azure",
   subscription: "azure",
+  partial: "azure",
 } as const satisfies Record<string, ImportType>;
 
 const list = (title: string, items: readonly string[], most = 12): string[] =>
@@ -110,13 +113,28 @@ const save = async (path: string, text: string) => {
   await rename(`${path}.tmp`, path);
 };
 
+const isTheirScript = async (path: string) => existsSync(path) && !(await readFile(path, "utf8")).includes(SCRIPT_MARK);
+
+/** Puts the commands for the rest where the first ones were. The results are left as they are. */
+const askForRest = async (folder: string, error: MoreAzureResults, isDryRun: boolean): Promise<never> => {
+  const script = join(folder, "commands.sh");
+  if (isDryRun)
+    throw new ImportError(`${error.message} Without --dry-run, ${script} is rewritten with the commands for the rest.`);
+  if (await isTheirScript(script))
+    throw new ImportError(`${error.message} ${script} is one the importer didn't write, so it was left. Move it away.`);
+  await save(script, error.script);
+  throw new ImportError(
+    `${error.message} ${script} now has only the commands for the rest. Run sh ${script} where az is logged in, then import the folder again. Or draw what there is with --partial.`,
+  );
+};
+
 /** Writes the script and its plan, unless that would mix them with results that are there already. */
 const writeCommands = async (folder: string, commands: ReturnType<typeof azureCommands>, force: boolean) => {
   const script = join(folder, "commands.sh");
   const there = existsSync(folder) ? await readdir(folder) : [];
   if (!force) {
     const results = there.filter((name) => RESULT_FILES.includes(name));
-    const isTheirs = there.includes("commands.sh") && !(await readFile(script, "utf8")).includes(SCRIPT_MARK);
+    const isTheirs = await isTheirScript(script);
     if (results.length || isTheirs)
       throw new ImportError(
         `${folder} already holds ${(results.length ? results : ["commands.sh"]).join(", ")}. Give another folder, or --force to replace them.`,
@@ -189,6 +207,7 @@ export const run = async (
       types: { type: "string", multiple: true },
       "resource-group": { type: "string", multiple: true },
       subscription: { type: "string", multiple: true },
+      partial: { type: "boolean" },
       all: { type: "boolean" },
       "all-links": { type: "boolean" },
       "dry-run": { type: "boolean" },
@@ -218,7 +237,7 @@ export const run = async (
   };
   if (kind === "azure" && values.commands !== undefined) {
     if (folder !== undefined) throw new ImportError("Give azure a folder of results or --commands, not both.");
-    for (const option of ["output", "root", "all", "all-links"] as const)
+    for (const option of ["output", "root", "all", "all-links", "partial"] as const)
       if (values[option] !== undefined) throw new ImportError(`--${option} doesn't apply to --commands.`);
     const commands = azureCommands(narrowing);
     if (values["dry-run"]) {
@@ -264,7 +283,19 @@ export const run = async (
   };
   const imported =
     kind === "azure"
-      ? await importAzure(folder, { ...common, ...narrowing, ...(terminal && { pick: picker(terminal) }) }, existing)
+      ? await importAzure(
+          folder,
+          {
+            ...common,
+            ...narrowing,
+            partial: values.partial ?? false,
+            ...(terminal && { pick: picker(terminal) }),
+          },
+          existing,
+        ).catch((error: unknown) => {
+          if (error instanceof MoreAzureResults) return askForRest(folder, error, values["dry-run"] ?? false);
+          throw error;
+        })
       : kind === "terraform"
         ? await importTerraform(
             folder,

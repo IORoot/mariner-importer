@@ -10,6 +10,7 @@ import { readTerraform, type TerraformOptions } from "./terraform/index.ts";
 
 export { type AzureCommandOptions, azureCommands } from "./azure/commands.ts";
 export { type AzureOptions, readAzure } from "./azure/index.ts";
+export { MoreAzureResults } from "./azure/read.ts";
 export { type ComposeOptions, readCompose } from "./compose/index.ts";
 export type { Changes, Diagram, WrittenDiagram } from "./diagram/diagram.ts";
 export { type ImportRecord, readRecord, writeRecord } from "./diagram/record.ts";

@@ -20,6 +20,7 @@ Options can go anywhere after the command. Write a value after a space or an equ
 | [`--all-links`](#all-links) | every import type | |
 | [`--all`](#all) | every import type | |
 | [`--dry-run`](#dry-run) | every import type | |
+| [`--partial`](#partial) | `azure` | |
 | [`--force`](#force) | every import type | |
 | [`-h`, `--help`](#help) | | |
 | [`--var-file <file>`](/importers/terraform#var-file) | `terraform` | ✓ |
@@ -121,7 +122,7 @@ Read `commands.sh`, then run it where `az` is logged in. Every `az` command in i
 - The results hold names, ids and network details. Keep them out of a repository.
 - A folder that already holds results is refused, unless [`--force`](#force) is given, which removes the ones about to be asked for again.
 
-With [`--dry-run`](#dry-run) the script is printed and nothing is written. `--output`, `--root`, `--all` and `--all-links` don't apply.
+With [`--dry-run`](#dry-run) the script is printed and nothing is written. `--output`, `--root`, `--all`, `--all-links` and [`--partial`](#partial) don't apply.
 
 Each of the next three narrows what [`--commands`](#commands) asks for, and what [is drawn from a folder](/importers/azure#part).
 
@@ -149,6 +150,14 @@ Only this subscription, by its id.
 mariner-import azure --commands ./azure --subscription 00000000-0000-0000-0000-000000000000
 ```
 
+### `--partial` {#partial}
+
+Draws a folder whose results [stopped before the last one](/importers/azure#pages), rather than rewriting `commands.sh` to fetch the rest.
+
+```sh
+mariner-import azure ./azure --partial -o live.mariner
+```
+
 ## What it prints
 
 | Where | What |
@@ -161,12 +170,12 @@ mariner-import azure --commands ./azure --subscription 00000000-0000-0000-0000-0
 | Code | Means |
 |---|---|
 | 0 | the import worked, whether or not anything changed, and even if there were warnings |
-| 1 | the import stopped, and nothing was written |
+| 1 | the import stopped, and no diagram was written. Azure results [with more to come](/importers/azure#pages) also rewrite `commands.sh` |
 | 2 | the import type or the folder is missing, or there is something extra |
 
 ## Files it writes
 
-Only the diagram and its import record. Each is written to a temporary file first and then renamed, so that a stopped import doesn't leave half a diagram.
+An import writes only the diagram and its import record, or, for Azure results [with more to come](/importers/azure#pages), `commands.sh`. Each is written to a temporary file first and then renamed, so that a stopped import doesn't leave half a diagram.
 
 ## Environment variables
 

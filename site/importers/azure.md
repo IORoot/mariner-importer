@@ -145,7 +145,20 @@ Draws the fittings too, and all links.
 
 A file that is missing, empty or not JSON is named in the summary, and the rest is drawn. Run its command again, then import.
 
-Azure gives at most 1,000 things at a time. If a file says there are more, the import stops: fetching the rest isn't built yet. The names of the roles are the exception: the import goes on, and a role whose name is missing is labelled `Unnamed role`. Delete `role-assignments.json` to import without the roles.
+## Results that come in pages {#pages}
+
+Azure gives at most 1,000 things at a time. If a file says there are more, nothing is drawn. Instead `commands.sh` is rewritten with only the commands for what is left, each with its two lines of comment:
+
+```sh
+sh azure/commands.sh
+mariner-import azure azure -o live.mariner
+```
+
+Do both until the import draws. Each page is saved to a file of its own, such as `disks.2-1a2b3c4d.json`, and all of them are drawn together. Keep the earlier files and `plan.json` where they are.
+
+If a page stays empty or broken, its token may have expired: [write the commands](/reference/command#commands) again with `--force` and start over.
+
+[`--partial`](/reference/command#partial) draws what there is instead, and leaves `commands.sh` alone. The summary names the pages that are missing, and an update removes nothing because of them.
 
 ## Limits {#limits}
 
