@@ -2,6 +2,8 @@
 
 Status: ready-for-agent, designed 2026-12-26, built
 
+`2026-12-26-azure-readable-layout-design.md` replaces the grid, the folding of VM parts and the hiding of NSG Links described here.
+
 Adds an import type that draws what is running in Azure, from the results of commands the user runs. The importer gives the commands and reads the files. It never runs `az` or contacts Azure. `2026-12-23-mariner-importer-design.md` still holds for everything not said here. Terms are those of Mariner's `GLOSSARY.md`.
 
 ## Problem Statement

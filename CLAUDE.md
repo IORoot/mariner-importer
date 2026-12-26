@@ -1,6 +1,6 @@
 # Mariner importer
 
-Infrastructure code → Mariner diagrams. Design specs are in `docs/superpowers/specs/`. Words such as Node, Object, Platform and Link are used as Mariner's `GLOSSARY.md` defines them.
+Infrastructure code → Mariner diagrams. Design specs are in `docs/superpowers/specs/`. Words such as Node, Object, Platform and Link are used as Mariner's `GLOSSARY.md` defines them; the importer's own words are in `GLOSSARY.md` here.
 
 - `src/infrastructure.ts` is the seam: import types produce it, `src/diagram/` draws it. Neither side knows of the other.
 - A new Azure type is usually one word in each of the two tables in `src/azure/types.ts`: Terraform's name and Azure's own. Which way Terraform resources join is in `src/terraform/azure/draw.ts`.
