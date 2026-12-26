@@ -15,6 +15,8 @@ export interface Changes {
   readonly changed: readonly string[];
   /** Left out because the author deleted them. */
   readonly kept: readonly string[];
+  /** Kept as they were, as the import didn't read them. */
+  readonly unread: readonly string[];
 }
 
 export interface WrittenDiagram extends Diagram {
@@ -198,7 +200,14 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
   const page = new Page(existing?.source);
   const before = carried(existing?.record ?? emptyRecord(), infrastructure);
   const wanted = new Map(infrastructure.nodes.map((node) => [node.key, node]));
-  const changes = { added: [] as string[], removed: [] as string[], changed: [] as string[], kept: [] as string[] };
+  const { reading } = infrastructure;
+  const changes = {
+    added: [] as string[],
+    removed: [] as string[],
+    changed: [] as string[],
+    kept: [] as string[],
+    unread: [] as string[],
+  };
   const nodes: Record<string, RecordedNode> = {};
   const links: Record<string, RecordedLink> = {};
   const said = ({ label }: { readonly label: string }) => label.replaceAll("\\n", " ").replaceAll("\n", " ");
@@ -247,10 +256,41 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
     }),
   );
 
+  // What isn't among the Nodes but stays: not gone, or a Platform with something on it that isn't.
+  const staying = new Set<string>();
+  const stay = (key: string | undefined) => {
+    if (key === undefined || staying.has(key) || wanted.has(key) || !before.nodes[key]) return;
+    staying.add(key);
+    stay(before.nodes[key].parent);
+  };
+  if (reading)
+    for (const [key, node] of Object.entries(before.nodes)) {
+      if (wanted.has(key) || reading.fate(key) === "gone") continue;
+      if (idOf.has(key)) stay(key);
+      // Nothing stands on what the author deleted.
+      else staying.add(key);
+    }
+  const removed = new Set<string>();
+  /** Links that go because an end of theirs has, not because the author took them out. */
+  const cut = new Set<string>();
   for (const [key, node] of Object.entries(before.nodes)) {
     if (wanted.has(key)) continue;
+    if (staying.has(key)) {
+      const isDeleted = node.deleted || !idOf.has(key);
+      nodes[key] = isDeleted ? { ...node, deleted: true } : { ...node, id: idOf.get(key)! };
+      if (!isDeleted && reading!.fate(key) !== "there") changes.unread.push(said(node));
+      continue;
+    }
+    removed.add(key);
     const id = idOf.get(key);
     if (id === undefined) continue;
+    if (reading)
+      for (const [linkKey, link] of Object.entries(before.links)) {
+        const line = page.link(link.id);
+        if (!line || (line.from !== id && line.to !== id)) continue;
+        cut.add(linkKey);
+        changes.removed.push(`${line.from} ${link.operator} ${line.to}`);
+      }
     page.remove(id);
     idOf.delete(key);
     changes.removed.push(said(node));
@@ -262,9 +302,23 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
     while (at !== undefined && !idOf.has(at)) at = wanted.get(at)?.parent;
     return at;
   };
+  // A new Platform only for things that are staying where they are would be empty.
+  const platforms = new Set<string>();
+  const filled = new Set<string>();
+  if (reading && existing)
+    for (const node of [...infrastructure.nodes].reverse()) {
+      if (node.parent === undefined) continue;
+      platforms.add(node.parent);
+      // New, or about to move because its Platform has gone.
+      const recorded = before.nodes[node.key];
+      const arrives = !recorded || (recorded.parent !== undefined && removed.has(recorded.parent));
+      if (arrives && (!platforms.has(node.key) || filled.has(node.key))) filled.add(node.parent);
+    }
   for (const node of infrastructure.nodes) {
-    const { key, type, label, icon } = node;
+    const { key, type, icon } = node;
     const recorded = before.nodes[key];
+    if (!recorded && platforms.has(key) && !filled.has(key)) continue;
+    const label = recorded && reading?.unnamed.has(key) ? recorded.label : node.label;
     const entry = { type, label, ...(icon && { icon }) };
     const line = lineOf(key);
     if (recorded && !line) {
@@ -292,12 +346,15 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
         line.attributes = [...others, ...(icon ? [iconAttribute(icon)] : [])].join(", ") || undefined;
         isChanged = true;
       }
-      if (unmoved.has(key) && page.parents().get(line.id) !== (parent && idOf.get(parent))) {
+      // Where reading may have missed something, only a Platform that has gone moves what stood on it.
+      const stays = reading && !(recorded.parent && removed.has(recorded.parent));
+      if (!stays && unmoved.has(key) && page.parents().get(line.id) !== (parent && idOf.get(parent))) {
         page.move(line, lineOf(parent));
         isChanged = true;
       }
       if (isChanged) changes.changed.push(said(node));
-      nodes[key] = { id: line.id, ...entry, ...(parent && { parent }) };
+      const on = stays ? recorded.parent : parent;
+      nodes[key] = { id: line.id, ...entry, ...(on && { parent: on }) };
       continue;
     }
     const id = freeId(node.idHint);
@@ -325,9 +382,19 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
 
   const wantedLinks = new Set(infrastructure.links.map((link) => link.key));
   for (const [key, link] of Object.entries(before.links)) {
-    if (wantedLinks.has(key) || link.deleted) continue;
+    if (wantedLinks.has(key) || cut.has(key)) continue;
     const line = page.link(link.id);
-    if (line) page.lines.splice(page.lines.indexOf(line), 1);
+    if (reading) {
+      const ends = line ? [line.from, line.to] : [];
+      const isHeld = [...staying].some((one) => ends.includes(idOf.get(one)!));
+      if (!reading.isWhole || reading.links.has(key) || isHeld) {
+        links[key] = link.deleted || !line ? { ...link, deleted: true } : link;
+        if (line && !reading.links.has(key)) changes.unread.push(`${line.from} ${link.operator} ${line.to}`);
+        continue;
+      }
+      if (line && !link.deleted) changes.removed.push(`${line.from} ${link.operator} ${line.to}`);
+    }
+    if (line && !link.deleted) page.lines.splice(page.lines.indexOf(line), 1);
   }
   for (const { key, from, to, operator, label } of infrastructure.links) {
     const [start, end] = [idOf.get(from), idOf.get(to)];
@@ -335,6 +402,10 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
     const entry = { operator, ...(label !== undefined && { label }) };
     const line = recorded && page.link(recorded.id);
     if (recorded && line && start && end) {
+      if (reading && !reading.isWhole) {
+        links[key] = recorded;
+        continue;
+      }
       const same = recorded.operator === operator && recorded.label === label;
       const direction = line.from === start ? [start, end] : [end, start];
       // Only a line that is just as it was written is written again.

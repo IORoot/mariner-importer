@@ -14,6 +14,12 @@ export interface Results {
   readonly rows: readonly { readonly row: Row; readonly isNeededOnly: boolean }[];
   /** The files that count as not read, each with why. */
   readonly unread: readonly (readonly [file: string, why: string])[];
+  /** What `plan.json` says was asked for by each command that finished. */
+  readonly finished: readonly Row[];
+  /** Every command there is was asked for, of everything, and finished. */
+  readonly isWhole: boolean;
+  /** `plan.json` says what was asked for. */
+  readonly hasPlan: boolean;
 }
 
 export const asRow = (value: unknown): Row =>
@@ -37,16 +43,32 @@ const parsed = async (path: string): Promise<{ readonly json: unknown } | { read
   }
 };
 
+interface Planned {
+  readonly file: string;
+  readonly isNeededOnly: boolean;
+  /** Its entry in `plan.json`, if that is where it came from. */
+  readonly asked?: Row;
+}
+
 /** What `plan.json` says was asked for, or else what the commands ask for when nothing narrows them. */
-const planned = async (folder: string): Promise<readonly { file: string; isNeededOnly: boolean }[]> => {
+const planned = async (
+  folder: string,
+): Promise<{ readonly files: readonly Planned[]; readonly isNarrowed: boolean }> => {
   const plan = await parsed(join(folder, "plan.json"));
-  const results = "json" in plan ? asRows(asRow(plan.json).results) : [];
+  const json = "json" in plan ? asRow(plan.json) : {};
   // Only our own file names, whatever the plan says.
-  const asked = results.flatMap((result) => {
-    const file = asText(result.file);
-    return file && RESULT_FILES.includes(file) ? [{ file, isNeededOnly: result.neededOnly === true }] : [];
+  const files = asRows(json.results).flatMap((asked) => {
+    const file = asText(asked.file);
+    return file && RESULT_FILES.includes(file) ? [{ file, isNeededOnly: asked.neededOnly === true, asked }] : [];
   });
-  return asked.length ? asked : azureCommands().files.map((file) => ({ file, isNeededOnly: false }));
+  const isNarrowed =
+    json.subscriptions !== undefined ||
+    files.some(({ asked }) => asked.resourceGroups || asked.notResourceGroups || asked.neededOnly) ||
+    azureCommands().files.some((file) => !files.some((one) => one.file === file));
+  return {
+    files: files.length ? files : azureCommands().files.map((file) => ({ file, isNeededOnly: false })),
+    isNarrowed,
+  };
 };
 
 export const readResults = async (folder: string): Promise<Results> => {
@@ -60,8 +82,10 @@ export const readResults = async (folder: string): Promise<Results> => {
   const rows: { row: Row; isNeededOnly: boolean }[] = [];
   const unread: (readonly [string, string])[] = [];
   const unfinished: string[] = [];
+  const finished: Row[] = [];
   let read = 0;
-  for (const { file, isNeededOnly } of await planned(folder)) {
+  const { files, isNarrowed } = await planned(folder);
+  for (const { file, isNeededOnly, asked } of files) {
     const result = await parsed(join(folder, file));
     if ("why" in result) {
       unread.push([file, result.why]);
@@ -74,8 +98,15 @@ export const readResults = async (folder: string): Promise<Results> => {
       unread.push([file, "doesn't hold results"]);
       continue;
     }
+    // Azure can cut a result short and give no token for the rest.
+    const { total_records: total, skip_token: token } = asRow(result.json);
+    if (token == null && typeof total === "number" && total > data.length) {
+      unread.push([file, "doesn't hold every result"]);
+      continue;
+    }
     read++;
     if (asRow(result.json).skip_token != null) unfinished.push(file);
+    if (asked) finished.push(asked);
     if (isAccounts) subscriptions = asRows(data);
     else if (file === "resource-groups.json") groups = asRows(data);
     else for (const row of asRows(data)) rows.push({ row, isNeededOnly });
@@ -88,5 +119,7 @@ export const readResults = async (folder: string): Promise<Results> => {
     throw new ImportError(
       `${unfinished.join(", ")} stopped before the last result, and fetching the rest isn't built yet. Ask for less, with --commands and --types or --resource-group, and run the commands again.`,
     );
-  return { subscriptions, groups, rows, unread };
+  const isWhole = !isNarrowed && finished.length === files.length;
+  const hasPlan = files.some((one) => one.asked);
+  return { subscriptions, groups, rows, unread, finished, isWhole, hasPlan };
 };

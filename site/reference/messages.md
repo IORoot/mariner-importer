@@ -65,13 +65,19 @@ Write the commands again with the option, and run them.
 **--root doesn't apply to azure.**\
 The folder of results is read as a whole.
 
-**Updating an Azure diagram isn't built yet. Write to another file, or use --force to replace this one.**\
-[`--force`](/reference/command#force) loses your changes.
-
 ### Warnings {#azure-warnings}
 
 ***virtual-machines.json* is missing, so it wasn't read. Run its command again.**\
 Also said of a file that is empty, isn't JSON, can't be opened or doesn't hold results. See [Results that are missing](/importers/azure#missing).
+
+***virtual-machines.json* doesn't hold every result, so it wasn't read. Run its command again.**\
+Azure cut the result short without saying how to get the rest.
+
+**plan.json doesn't say what was asked for, so an update removes nothing.**\
+The file that [`--commands`](/reference/command#commands) wrote beside the script is missing or damaged. Put it back, or write the commands again.
+
+***12* kept as they were, as they weren't read.**\
+Part of the summary of an update. See [Import again](/importers/azure#again).
 
 ## About the diagram
 

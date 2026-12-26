@@ -181,6 +181,7 @@ test("importing again keeps the author's changes and takes in Terraform's", asyn
       "removed": [
         "orders MySQL flexible server",
       ],
+      "unread": [],
     }
   `);
   const settled = await importTerraform(fixture("after"), {}, after);

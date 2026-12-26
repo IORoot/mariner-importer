@@ -240,6 +240,7 @@ export const azureCommands = (
   ].join("\n\n");
   const plan = {
     version: 1,
+    ...(options.subscriptions?.length && { subscriptions: options.subscriptions }),
     results: commands.map(({ file, asked }) => ({ file, ...asked })),
   };
   return {

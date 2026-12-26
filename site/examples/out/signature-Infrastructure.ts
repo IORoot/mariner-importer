@@ -7,4 +7,6 @@ interface Infrastructure {
     /** Old key to new, for what the code says has been renamed. The first that gives a key in `nodes` is used. */
     readonly moved: ReadonlyMap<string, string> | readonly (readonly [from: string, to: string])[];
     readonly notes: Notes;
+    /** From an import that can't be sure it read everything. The others leave it out. */
+    readonly reading?: Reading;
 }

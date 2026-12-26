@@ -30,7 +30,7 @@ Imports a folder of [manifests](/importers/kubernetes), [charts](/importers/helm
 
 <<< @/examples/out/signature-importAzure.ts
 
-Imports a folder of results from the [Azure](/importers/azure) commands, with [`AzureOptions`](#AzureOptions). It is one [import](/learn/what-an-import-is#import). It can't update a diagram yet.
+Imports a folder of results from the [Azure](/importers/azure) commands, with [`AzureOptions`](#AzureOptions). It is one [import](/learn/what-an-import-is#import). An [update](/importers/azure#again) removes only what has gone, and moves nothing.
 
 ### `importInfrastructure` {#importInfrastructure}
 
@@ -141,7 +141,7 @@ The source of a diagram and its [import record](/learn/keeping-up-to-date#import
 
 <<< @/examples/out/signature-Changes.ts
 
-What an [update](/learn/keeping-up-to-date#update) did. Nodes are named by their label, and links as `api --> db`. All four are empty for a new diagram.
+What an [update](/learn/keeping-up-to-date#update) did. Nodes are named by their label, and links as `api --> db`. `unread` names what an [Azure update](/importers/azure#again) kept because it wasn't read. All five are empty for a new diagram.
 
 ### `Notes` {#Notes}
 
@@ -207,7 +207,13 @@ The same for manifests, charts and overlays. See [What is drawn](/learn/what-is-
 
 <<< @/examples/out/signature-Infrastructure.ts
 
-Everything to draw. `moved` is for things that were [renamed](/learn/keeping-up-to-date#renames), and can be empty.
+Everything to draw. `moved` is for things that were [renamed](/learn/keeping-up-to-date#renames), and can be empty. `reading` is a [`Reading`](#Reading).
+
+### `Reading` {#Reading}
+
+<<< @/examples/out/signature-Reading.ts
+
+For something that can't be sure it read everything, as [Azure](/importers/azure#again) can't. With it, an [update](/learn/keeping-up-to-date#update) removes only what `fate` calls `gone` and moves nothing unless its platform has gone. Leave it out and whatever isn't among the nodes and links is removed.
 
 ### `ImportedNode` {#ImportedNode}
 

@@ -94,7 +94,7 @@ const { source, record, changes, notes } = await importTerraform("./infra");
 const next = await importTerraform("./infra", {}, { source, record });
 ```
 
-`importCompose`, `importKubernetes` and `importAzure` (which can't update yet) work the same way. `importInfrastructure` does the same for Nodes and Links from anywhere else, which is how another import type is added.
+`importCompose`, `importKubernetes` and `importAzure` work the same way. `importInfrastructure` does the same for Nodes and Links from anywhere else, which is how another import type is added.
 
 ## Develop
 

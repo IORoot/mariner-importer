@@ -16,6 +16,32 @@ mariner-import azure ./azure -o live.mariner
 
 The folder can be made on one machine, run on another, such as Azure Cloud Shell, and copied back. Keep it out of a repository: it holds names, ids and network details. The [import record](/learn/keeping-up-to-date#import-record) holds resource ids too, which include subscription ids.
 
+## Import again {#again}
+
+```sh
+sh azure/commands.sh
+mariner-import azure ./azure -o live.mariner --dry-run
+mariner-import azure ./azure -o live.mariner
+```
+
+[Your changes are kept](/learn/keeping-up-to-date#update), as with any import. Azure differs in two ways.
+
+**Only what has really gone is removed.** Something leaves the diagram if a command that finished would have returned it, and didn't. So it stays if:
+
+- its command was skipped, or its file is missing, empty or broken
+- the commands were written for other types, resource groups or subscriptions
+- nothing at all came back from its subscription, as happens with the wrong login. So an emptied subscription stays until you delete it from the diagram
+- it is a group, network or subnet that something staying stands in
+- there is no `plan.json`, which says what was asked for. Then nothing is removed
+
+The summary counts what was kept for not being read. A link is only removed or changed by an import of everything: all the commands, not narrowed, each one finished. Otherwise it goes only if one of its ends does.
+
+**Nothing moves.** A node stays where it is, even if Azure now has it elsewhere, unless the platform it was on has gone. A virtual machine first drawn without its network interface stays in its resource group. To draw it where it now is, delete the node, [bring it back](/learn/keeping-up-to-date#deleting) and import again.
+
+::: warning
+Azure leaves out what you have no permission to read, without saying so, which looks the same as deletion. The summary lists everything removed. Use [`--dry-run`](/reference/command#dry-run) to see it first.
+:::
+
 ## What is drawn {#drawn}
 
 | In Azure | Drawn as |
@@ -44,6 +70,5 @@ Azure gives at most 1,000 things at a time. If a file says there are more, the i
 
 ## Limits {#limits}
 
-- A diagram can't be updated yet. Write to another file, or use [`--force`](/reference/command#force).
 - `--types`, `--resource-group` and `--subscription` narrow the commands, not a folder of results.
 - What you have no permission to read is left out by Azure, without saying so.
