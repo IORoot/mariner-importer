@@ -81,16 +81,19 @@ const counts = (map: ReadonlyMap<string, number>): string[] =>
   [...map].sort(([a, x], [b, y]) => y - x || a.localeCompare(b)).map(([name, number]) => `${name} ×${number}`);
 
 const summary = ({ record, changes, notes }: Imported, isUpdate: boolean): string => {
+  // What has gone from Azure may only be out of the user's reach, so every removal is named.
+  const mostRemoved = record.importType === "azure" ? Number.POSITIVE_INFINITY : undefined;
   const drawn = (all: Readonly<Record<string, { readonly deleted?: true }>>) =>
     Object.values(all).filter((one) => !one.deleted).length;
-  const { added, removed, changed, kept } = changes;
+  const { added, removed, changed, kept, unread } = changes;
   return [
     `${drawn(record.nodes)} nodes and ${drawn(record.links)} links.`,
     ...(isUpdate && !added.length && !removed.length && !changed.length ? ["Nothing has changed."] : []),
     ...list("Added", added),
-    ...list("Removed", removed),
+    ...list("Removed", removed, mostRemoved),
     ...list("Changed", changed),
     ...list("Still left out, as you deleted them", kept),
+    ...(unread.length ? [`${unread.length} kept as they were, as they weren't read.`] : []),
     ...list("Drawn as plain shapes, as Mariner has no type for them", counts(notes.plain)),
     ...list("Not drawn", counts(notes.leftOut)),
     ...list("Warnings", notes.warnings, 30),

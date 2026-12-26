@@ -202,9 +202,8 @@ test("odd shapes and hostile names neither stop the import nor get out of their 
   expect(source.split("\n").filter((line) => line.includes("azure-vnet"))).toHaveLength(1);
 });
 
-test("an Azure diagram isn't updated yet, and another import type's never is", async () => {
+test("another import type's diagram is never updated", async () => {
   const made = await importAzure(FIXTURE);
-  await expect(importAzure(FIXTURE, {}, made)).rejects.toThrow("Updating an Azure diagram isn't built yet");
   const other = { source: made.source, record: { ...made.record, importType: "compose" as const } };
   await expect(importAzure(FIXTURE, {}, other)).rejects.toThrow("The diagram was made from compose");
 });
@@ -214,7 +213,8 @@ test("the command does what the library does", async () => {
   expect(await run(["azure", FIXTURE, "-o", output])).toBe(0);
   expect(await readFile(output, "utf8")).toBe((await importInfrastructure(await readAzure(FIXTURE))).source);
   expect(said.join()).toContain("Not drawn");
-  await expect(run(["azure", FIXTURE, "-o", output])).rejects.toThrow("isn't built yet");
+  expect(await run(["azure", FIXTURE, "-o", output])).toBe(0);
+  expect(said.join()).toContain("Nothing has changed");
   expect(await run(["azure", FIXTURE, "-o", output, "--force"])).toBe(0);
   await expect(run(["azure", FIXTURE, "--root", "x"])).rejects.toThrow("--root doesn't apply");
   await expect(run(["azure", FIXTURE, "--types", "vm"])).rejects.toThrow("only narrows --commands");

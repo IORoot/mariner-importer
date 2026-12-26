@@ -12,6 +12,8 @@ Run the same command again. If the output file exists, the import updates it ins
 
 One rule decides everything: **the code decides what exists, and you decide how it looks.** Only the lines that have to change are changed. If nothing in the code has changed, the text of the diagram stays exactly as it was.
 
+An update from live Azure is more careful, as it may not have read everything: see [Import again](/importers/azure#again).
+
 ## Import record {#import-record}
 
 A label in the diagram says `Orders API`, and the code says `api`. Did you change the label, or did the code change? The diagram alone can't say.
