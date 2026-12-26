@@ -238,6 +238,7 @@ Things are joined by the ids that they hold in Azure. The ids of a part, or of a
 | peered virtual networks | `<-->`, labelled `Peering` |
 | a gateway connection | `<-->` between the two ends, labelled with its kind, such as `IPsec` |
 | a load balancer or Application Gateway and its back ends | `-->` |
+| an Application Gateway and the Key Vault that holds its certificates | a purple `-->`, labelled `Certificates`. Only the vault's name is asked for, never a certificate |
 | a private endpoint and the service it reaches | `-->` |
 | an Event Grid system topic and what raises its events | `-->` from the source, labelled `Events` |
 | a virtual machine and its disks | `-->` |
