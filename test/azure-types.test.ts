@@ -26,7 +26,7 @@ test("a type is found whatever its case, and a site by its kind", () => {
 });
 
 test.each([
-  ["microsoft.dbformysql/flexibleservers", "MySQL flexible server"],
+  ["microsoft.dbformysql/servers", "MySQL server"],
   ["microsoft.datafactory/factories", "Data factory"],
   ["microsoft.communication/communicationservices", "Communicationservices"],
   ["microsoft.sql/servers/databases", "SQL servers databases"],
@@ -39,7 +39,10 @@ test("fittings are told apart from what is drawn, and application security group
   for (const type of ["network/networkinterfaces", "network/publicipaddresses", "compute/virtualmachines/extensions"])
     expect(kindOfArm(`microsoft.${type}`).is, type).toBe("plumbing");
   expect(kindOfArm("microsoft.network/applicationsecuritygroups")).toMatchObject({ is: "object", type: "rectangle" });
-  expect(kindOfArm("microsoft.dbformysql/flexibleservers")).toMatchObject({ is: "object", icon: "mysql" });
+  expect(kindOfArm("microsoft.dbformysql/flexibleservers")).toEqual({
+    is: "object",
+    type: "azure-mysql-flexible-server",
+  });
 });
 
 test("products without a Mariner type still say which way they call", () => {

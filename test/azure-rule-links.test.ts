@@ -112,7 +112,7 @@ const ruled = async (source: string) => {
   return map.links
     .filter((link) => link.color === "#16a34a" || link.color === "#dc2626")
     .map((link) => {
-      const isToVm = node(link.from!).type === "rectangle";
+      const isToVm = node(link.from!).type === "azure-nsg-rule";
       const [rule, vm] = isToVm ? [link.from!, link.to!] : [link.to!, link.from!];
       const colour = link.color === "#16a34a" ? "allow" : "deny";
       return `${nameOf(node(rule).label!)} ${isToVm ? "->" : "<-"} ${node(vm).label!.split("\n")[0]} ${colour}`;
@@ -343,7 +343,7 @@ test("each rule Link runs in from the left of its VM on a lane of its own, over 
   const lanes = new Set<string>();
   const uprights = new Map<string, number>();
   for (const link of links) {
-    const isToVm = map.nodes.find((node) => node.id === link.from)!.type === "rectangle";
+    const isToVm = map.nodes.find((node) => node.id === link.from)!.type === "azure-nsg-rule";
     const path = (isToVm ? link.path : [...link.path].reverse()).filter(
       (at, i, all) => !i || at.x !== all[i - 1]!.x || at.y !== all[i - 1]!.y,
     );

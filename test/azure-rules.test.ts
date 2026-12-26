@@ -97,7 +97,7 @@ test("each group is a Platform holding its rules in one list, highest priority f
     .filter((node) => node.parent === get("nsg-web").id)
     .sort((a, b) => a.position.y - b.position.y);
   for (let at = 1; at < list.length; at++)
-    expect(list[at]!.position.y - list[at - 1]!.position.y).toBeGreaterThanOrEqual(2 * list[0]!.size.depth);
+    expect(list[at]!.position.y - list[at - 1]!.position.y).toBeGreaterThanOrEqual(list[0]!.size.depth + 6);
   // Addresses aren't said, and an application security group in a rule gives no Link.
   expect(made.source).not.toMatch(/203\.0\.113|10\.0\.0\.4/);
   expect(map.links.filter((link) => [link.from, link.to].includes(get("asg-web").id))).toEqual([]);

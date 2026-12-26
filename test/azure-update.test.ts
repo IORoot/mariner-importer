@@ -105,10 +105,10 @@ test("what has really gone is removed and listed, and what is new is added", asy
     "data",
     "lake",
     // Its interface goes with it, and the Link between them.
-    "nic-b Network interface",
+    "nic-b",
     "rg-data",
     "vm-b",
-    "vm-vm-b --- networkinterfaces-nic-b",
+    "vm-vm-b --- network-interface-nic-b",
   ]);
   expect(changes.added).toEqual(["new"]);
   expect(source).not.toMatch(/lake|vm-b|rg-data/);
@@ -130,8 +130,8 @@ test.each([
     "store",
     "vm-a",
     "vm-b",
-    "vm-vm-a --- networkinterfaces-nic-a",
-    "vm-vm-b --- networkinterfaces-nic-b",
+    "vm-vm-a --- network-interface-nic-a",
+    "vm-vm-b --- network-interface-nic-b",
   ]);
 });
 
@@ -181,7 +181,7 @@ test("fewer types remove nothing outside them", async () => {
   const made = await first();
   const files = { ...everything(), "virtual-machines": [vm("vm-a", "nic-a")], "storage-accounts": [] };
   const { changes } = await update(made, files, { types: ["vm"] });
-  expect(changes.removed).toEqual(["vm-vm-b --- networkinterfaces-nic-b", "vm-b"]);
+  expect(changes.removed).toEqual(["vm-vm-b --- network-interface-nic-b", "vm-b"]);
   expect([...changes.unread].sort()).toEqual(["lake", "store"]);
 });
 
@@ -392,7 +392,7 @@ test("with --resource-group, a VM stands in its subnet though its interface is i
   const skipped = await update(made, { ...files, "network-interfaces-elsewhere": null }, options);
   expect(skipped.changes.removed).toEqual([]);
   const gone = await update(made, { ...files, "network-interfaces-elsewhere": [] }, options);
-  expect(gone.changes.removed).toContain("card Network interface");
+  expect(gone.changes.removed).toContain("card");
 });
 
 test("interfaces in other groups are asked for only when something chosen needs them", () => {

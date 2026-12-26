@@ -25,7 +25,7 @@ const ASIDE = 20;
 /** Between the rules in a list: any nearer and Mariner hides some of their labels, which are two lines. */
 const LISTED = 6;
 /** From one rule in a row to the next: the depth of one and `LISTED`. */
-const PITCH = 12;
+const PITCH = 16;
 /**
  * How far below the top of what they are about the Links of its rules come in: the first straight across, and none at
  * the middle, where a guard's trunk does.

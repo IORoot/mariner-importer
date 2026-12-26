@@ -109,7 +109,31 @@ export const productName = (type: string): string => {
   return said.charAt(0).toUpperCase() + said.slice(1);
 };
 
+/**
+ * Fittings, and things with no command of their own, that Mariner can still show: by its type without `azure-`,
+ * Terraform's names without `azurerm_`, then Azure's own.
+ */
+const MODELS: Readonly<Record<string, readonly [string, string]>> = {
+  "public-ip": ["public_ip", "network/publicipaddresses"],
+  "network-interface": ["network_interface", "network/networkinterfaces"],
+  "route-table": ["route_table", "network/routetables"],
+  "availability-set": ["availability_set", "compute/availabilitysets"],
+  "app-service-plan": ["service_plan app_service_plan", "web/serverfarms"],
+  "mysql-flexible-server": ["mysql_flexible_server", "dbformysql/flexibleservers"],
+  "recovery-services-vault": ["recovery_services_vault", "recoveryservices/vaults"],
+  "log-analytics-query-pack": ["log_analytics_query_pack", "operationalinsights/querypacks"],
+};
+const MODELLED: ReadonlyMap<string, string> = new Map(
+  Object.entries(MODELS).flatMap(([type, [terraform, arm]]) =>
+    [...terraform.split(" ").map((name) => `azurerm_${name}`), `microsoft.${arm}`].map(
+      (name) => [name, `azure-${type}`] as const,
+    ),
+  ),
+);
+
 export const plain = (type: string): Kind => {
+  const model = MODELLED.get(type);
+  if (model) return { is: "object", type: model };
   const icon = ICONS.find(([pattern]) => pattern.test(type))?.[1];
   return {
     is: "object",
@@ -125,7 +149,7 @@ const RANKS: readonly (readonly [number, RegExp])[] = [
   [1, /^azure-(vm|vm-scale-set|app-service|functions|aks|container-apps|logic-apps)$/],
   [
     2,
-    /^azure-(container-registry|storage-account|managed-disk|sql-database|postgresql|cosmos-db|redis|key-vault|service-bus|event-hubs|event-grid|monitor|ai-foundry)$/,
+    /^azure-(container-registry|storage-account|managed-disk|sql-database|postgresql|cosmos-db|redis|key-vault|mysql-flexible-server|service-bus|event-hubs|event-grid|monitor|ai-foundry)$/,
   ],
 ];
 const CALLERS = /data factory|databricks|machine learning|container group|batch|synapse/i;
@@ -252,6 +276,8 @@ export const kindOfArm = (armType: string, armKind = ""): Kind => {
   }
   const icon = ICONS.find(([pattern]) => pattern.test(type))?.[1];
   const isFitting = ARM_PLUMBING.test(type) || type.split("/").length > 2;
+  const model = MODELLED.get(type);
+  if (model) return { is: isFitting ? "plumbing" : "object", type: model };
   return {
     is: isFitting ? "plumbing" : "object",
     type: "rectangle",

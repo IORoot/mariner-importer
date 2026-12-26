@@ -55,13 +55,7 @@ test("subscriptions, groups, networks and subnets, with each thing where it is",
   });
   expect(source).toContain('azure-functions functions-func-orders "func-orders"');
   expect(source).toContain('rectangle searchservices-srch-shop "srch-shop\\nSearch service"');
-  expect(notes.plain).toEqual(
-    new Map([
-      ["microsoft.search/searchservices", 1],
-      ["microsoft.web/serverfarms", 1],
-      ["microsoft.network/networkinterfaces", 1],
-    ]),
-  );
+  expect(notes.plain).toEqual(new Map([["microsoft.search/searchservices", 1]]));
   expect(notes.leftOut).toEqual(new Map());
   expect(notes.warnings).toEqual([]);
 });

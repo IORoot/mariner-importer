@@ -2,10 +2,11 @@
 
 ## Unreleased
 
-Built with Mariner.js 0.5.4.
+Built with Mariner.js 0.6.0.
 
 ### New features
 
+- Draws Azure public IPs, network interfaces, route tables, availability sets, App Service plans, MySQL flexible servers, Recovery Services vaults, query packs and security group rules as Mariner's own objects, and each network security group as a platform.
 - Fetches Azure results that come in several pages: `commands.sh` is rewritten with the commands for the rest until everything is read, and `--partial` draws what there is.
 - Writes read-only `az` commands for you to run against Azure, with `azure --commands`. The importer never runs `az`.
 - Draws the results of those commands with `azure <folder>`: subscriptions, resource groups, networks and subnets, with each thing where it stands.
@@ -34,7 +35,7 @@ Built with Mariner.js 0.5.4.
 
 ### Changes
 
-- Updates Mariner.js to 0.5.4.
+- Updates Mariner.js to 0.6.0.
 - Draws the diagrams on the docs site live, so they can be panned, zoomed and rotated, instead of showing pictures.
 - Set mariner-js to 0.5.0 and add the update workflow.
 

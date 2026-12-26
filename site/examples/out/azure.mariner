@@ -15,8 +15,8 @@ azure-subscription subscription-shop "Shop" [at: 0,0] {
       }
     }
     azure-nsg nsg-nsg-web "nsg-web" [at: 6,18] {
-      rectangle rule-nsg-web-allow-https "Allow 443 in\n100 allow-https" [at: 6,6]
-      rectangle rule-nsg-web-deny-ssh "Deny 22 in\n4000 deny-ssh" [at: 6,18]
+      azure-nsg-rule rule-nsg-web-allow-https "Allow 443 in\n100 allow-https" [at: 6,6]
+      azure-nsg-rule rule-nsg-web-deny-ssh "Deny 22 in\n4000 deny-ssh" [at: 6,22]
     }
   }
   azure-resource-group resource-group-rg-shop "rg-shop" [at: 6,176] {
@@ -25,8 +25,8 @@ azure-subscription subscription-shop "Shop" [at: 0,0] {
   }
 }
 
-nsg-nsg-web --- vm-vm-web-1 [from: right, to: left, via: 44,38 44,29, color: #6b7280, id: link-nsg-nsg-web-vm-vm-web-1]
-nsg-nsg-web --- vm-vm-web-2 [from: right, to: left, via: 44,38 44,53, color: #6b7280, id: link-nsg-nsg-web-vm-vm-web-2]
+nsg-nsg-web --- vm-vm-web-1 [from: right, to: left, via: 44,42 44,29, color: #6b7280, id: link-nsg-nsg-web-vm-vm-web-1]
+nsg-nsg-web --- vm-vm-web-2 [from: right, to: left, via: 44,42 44,53, color: #6b7280, id: link-nsg-nsg-web-vm-vm-web-2]
 private-endpoint-pe-sql --> sql-database-sql-shop [id: link-private-endpoint-pe-sql-sql-database-sql-shop]
 load-balancer-lb-web --> vm-vm-web-2 [id: link-load-balancer-lb-web-vm-vm-web-2]
 load-balancer-lb-web --> vm-vm-web-1 [id: link-load-balancer-lb-web-vm-vm-web-1]

@@ -30,16 +30,16 @@ test("a web app: nested by network, joined by what it uses, plain shapes for wha
           }
         }
         azure-key-vault key-vault-main "Key vault"
-        rectangle mysql_flexible_server-orders "orders\\nMySQL flexible server" [icon: https://cdn.simpleicons.org/mysql on top]
+        azure-mysql-flexible-server mysql-flexible-server-orders "orders"
       }
     }
 
-    app-service-api --> mysql_flexible_server-orders [id: link-app-service-api-mysql_flexible_server-orders]
+    app-service-api --> mysql-flexible-server-orders [id: link-app-service-api-mysql-flexible-server-orders]
     app-service-api --> key-vault-main [id: link-app-service-api-key-vault-main]
     private-endpoint-vault --> key-vault-main [id: link-private-endpoint-vault-key-vault-main]
     "
   `);
-  expect(notes.plain).toEqual(new Map([["azurerm_mysql_flexible_server", 1]]));
+  expect(notes.plain).toEqual(new Map());
   expect(notes.leftOut).toEqual(new Map([["azurerm_key_vault_secret", 1]]));
   // The sensitive variable names the vault, and must not get out.
   expect(source + JSON.stringify(record)).not.toContain("hunter2");
@@ -139,7 +139,7 @@ test("importing again keeps the author's changes and takes in Terraform's", asyn
     .replace(/^.*azure-private-endpoint.*\n/m, "")
     .replace(/^vault-endpoint .*\n|^private-endpoint-vault .*\n/m, "")
     // Added by hand, one of them beside something Terraform is about to lose.
-    .replace(/^(\s*)rectangle (\S+) .*$/m, "$&\n$1server jump-box [right-of: $2, gap: 4]")
+    .replace(/^(\s*)azure-mysql-flexible-server (\S+) .*$/m, "$&\n$1server jump-box [right-of: $2, gap: 4]")
     .concat("%% My own note.\ncloud users\nusers --> api : HTTPS\n");
   const after = await importTerraform(fixture("after"), {}, { source: edited, record: first.record });
   expect(await drawn(after.source)).toMatchInlineSnapshot(`
@@ -179,7 +179,7 @@ test("importing again keeps the author's changes and takes in Terraform's", asyn
         "vault-endpoint",
       ],
       "removed": [
-        "orders MySQL flexible server",
+        "orders",
       ],
       "unread": [],
     }

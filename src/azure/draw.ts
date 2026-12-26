@@ -418,7 +418,7 @@ export const drawAzure = (
       if (rule.names) named.push({ key: `${key}/${rule.part.toLowerCase()}`, group: key, rule: rule.names });
       add({
         key: `${key}/${rule.part.toLowerCase()}`,
-        type: "rectangle",
+        type: armType === NSG ? "azure-nsg-rule" : "rectangle",
         label: rule.label,
         idHint: `rule-${nameOf(row)}-${rule.name}`,
         parent: key,
