@@ -1,5 +1,11 @@
 /** Turns Azure resources into Nodes and Links: what is drawn, what it stands in, and what joins it to the rest. */
-import type { ImportedLink, ImportedNode, Infrastructure, LinkOperator } from "../../infrastructure.ts";
+import {
+  type ImportedLink,
+  type ImportedNode,
+  type Infrastructure,
+  linkKey,
+  type LinkOperator,
+} from "../../infrastructure.ts";
 import { within } from "../evaluate.ts";
 import { Resource } from "../resource.ts";
 import { isList, isMap, known, type Reference, textOf, type Value } from "../value.ts";
@@ -433,10 +439,7 @@ class Drawing {
       drawn = call ? "-->" : "---";
       if (call === "back") ends = [to, from];
     }
-    const pair = ends
-      .map((end) => end.key)
-      .sort()
-      .join(" & ");
+    const pair = linkKey(ends.map((end) => end.key));
     const detail = isPermission
       ? PERMISSION_LINKS
       : ends.some(({ kind }) => kind.type === "azure-nsg")

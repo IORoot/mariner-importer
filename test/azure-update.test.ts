@@ -300,3 +300,89 @@ test("results from before roles were asked for remove nothing", async () => {
   await writeFile(join(at, "plan.json"), JSON.stringify(plan));
   expect((await importAzure(at, {}, made)).source).toBe(made.source);
 });
+
+const nsgId = row("Network/networkSecurityGroups", "guard").id;
+const zone = row("Network/privateDnsZones", "shop.internal");
+const zoneFiles = (): Files => ({
+  ...everything(),
+  dns: [
+    zone,
+    {
+      ...row("Network/privateDnsZones", "shop.internal/virtualNetworkLinks/to-net"),
+      id: `${zone.id}/virtualNetworkLinks/to-net`,
+      type: "microsoft.network/privatednszones/virtualnetworklinks",
+      ids: [vnetId],
+    },
+  ],
+});
+const guarded = (): Files => ({
+  ...everything(),
+  "network-interfaces": [
+    { ...nic("nic-a", "web"), securityGroup: nsgId, virtualMachine: vm("vm-a", "nic-a").id },
+    nic("nic-b", "data"),
+  ],
+  "network-security-groups": [
+    row("Network/networkSecurityGroups", "guard", {
+      networkInterfaces: [{ id: row("Network/networkInterfaces", "nic-a").id }],
+    }),
+  ],
+});
+
+test.each([
+  ["a security group's, drawn with --all-links", guarded, { allLinks: true }],
+  ["a security group's, drawn by picking it", guarded, { types: ["nsg", "vm"] }],
+  ["a security group's, drawn with --all", guarded, { all: true }],
+  ["a private DNS zone's", zoneFiles, { allLinks: true }],
+])("a link that is still in Azure stays, whatever drew it: %s", async (_, files, options) => {
+  await azure(files());
+  const made = await importAzure(at, options);
+  const source = made.source.replace(
+    /^(\S+ (?:---|-->) \S+)( \[id: link-.*(?:guard|shop-internal).*)$/m,
+    "$1 : mine$2",
+  );
+  expect(source).toContain(": mine");
+  const again = await update({ ...made, source }, files());
+  expect(again.source).toContain(": mine");
+  expect(again.changes.removed).toEqual([]);
+});
+
+test("with --resource-group, a VM stands in its subnet though its interface is in another group", async () => {
+  const card = (name: string, of?: string) => ({
+    ...row("Network/networkInterfaces", name, {}, "rg-cards"),
+    ipConfigurations: [{ properties: { subnet: { id: `${vnetId}/subnets/web` } } }],
+    ...(of && { virtualMachine: of }),
+  });
+  const own = vm("vm-a", "unused");
+  const files: Files = {
+    subscriptions: [{ id: SUB, name: "Shop" }],
+    "resource-groups": [groupRow("rg-shop")],
+    "virtual-machines": [{ ...own, networkInterfaces: [{ id: card("card").id }] }],
+    "virtual-networks-elsewhere": [vnet("web")],
+    // Another group's VM has an interface too, which is none of this diagram's business.
+    "network-interfaces-elsewhere": [card("card", own.id), card("other", vm("theirs", "other").id)],
+  };
+  const options = { resourceGroups: ["rg-shop"] };
+  expect(azureCommands(options).script).toMatch(
+    /\n\n# Reads [^\n]*\n# Only to place[^\n]*\naz graph query [^\n]*\n[^']*!in~ \("rg-shop"\)[^']*' [^\n]*> network-interfaces-elsewhere\.json\n/,
+  );
+  await azure(files, options);
+  for (const all of [false, true]) {
+    const { source, notes } = await importAzure(at, { all });
+    expect(source).toMatch(/azure-subnet subnet-web "web" \{\n *azure-vm vm-vm-a /);
+    expect(source).not.toContain('"other"');
+    expect([...notes.leftOut.keys()]).not.toContain("ids of things that weren't read");
+  }
+  // And through an update: what has gone from the other group goes, but not when its command was skipped.
+  const made = await importAzure(at, { all: true });
+  const skipped = await update(made, { ...files, "network-interfaces-elsewhere": null }, options);
+  expect(skipped.changes.removed).toEqual([]);
+  const gone = await update(made, { ...files, "network-interfaces-elsewhere": [] }, options);
+  expect(gone.changes.removed).toContain("card Networkinterfaces");
+});
+
+test("interfaces in other groups are asked for only when something chosen needs them", () => {
+  const files = (types: string[]) => azureCommands({ types, resourceGroups: ["rg-shop"] }).files;
+  expect(files(["vm"])).toContain("network-interfaces-elsewhere.json");
+  expect(files(["storage-account"])).not.toContain("network-interfaces-elsewhere.json");
+  expect(azureCommands().files).not.toContain("network-interfaces-elsewhere.json");
+});

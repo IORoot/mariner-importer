@@ -85,6 +85,20 @@ const neededBy = (chosen: ReadonlyMap<AzureKind, unknown>) => {
 
 const holdsIdentity = (kind: AzureKind) => IDENTITY.every((field) => kind.fields.includes(field));
 
+/** What is also asked for from the other resource groups, to place what was chosen. Each with its comment. */
+const ELSEWHERE: readonly (readonly [file: string, reads: string, use: string])[] = [
+  [
+    "virtual-networks",
+    "Reads the virtual networks in your other resource groups: their subnets and peerings.",
+    "Only to place what you chose. Skip it and things in those networks stand in their groups.",
+  ],
+  [
+    "network-interfaces",
+    "Reads the network interfaces in your other resource groups: their subnet and VM.",
+    "Only to place what you chose. Skip it and VMs that use them stand in their resource groups.",
+  ],
+];
+
 const commandsFor = ({ types = [], resourceGroups = [], subscriptions = [] }: AzureCommandOptions): Command[] => {
   for (const id of subscriptions)
     if (!GUID.test(id))
@@ -163,23 +177,22 @@ const commandsFor = ({ types = [], resourceGroups = [], subscriptions = [] }: Az
     );
   }
 
-  // A network is often in a resource group of its own.
-  const networks = KINDS.find((kind) => kind.file === "virtual-networks")!;
-  if (resourceGroups.length && needed.has(networks.file))
-    query(
-      "virtual-networks-elsewhere",
-      [
-        "Reads the virtual networks in your other resource groups: their subnets and peerings.",
-        "Only to place what you chose. Skip it and things in those networks stand in their groups.",
-      ],
-      [
-        "resources",
-        `where type in~ (${kqlList(networks.types)})`,
-        `where resourceGroup !in~ (${kqlList(resourceGroups)})`,
-        `project ${[COMMON, ...networks.fields].join(", ")}`,
-      ],
-      { kind: networks.file, types: networks.types, notResourceGroups: resourceGroups, neededOnly: true },
-    );
+  // A network is often in a resource group of its own, and so may an interface be.
+  for (const [file, ...comment] of ELSEWHERE) {
+    const kind = KINDS.find((one) => one.file === file)!;
+    if (resourceGroups.length && needed.has(file))
+      query(
+        `${file}-elsewhere`,
+        comment,
+        [
+          "resources",
+          `where type in~ (${kqlList(kind.types)})`,
+          `where resourceGroup !in~ (${kqlList(resourceGroups)})`,
+          `project ${[COMMON, ...kind.fields].join(", ")}`,
+        ],
+        { kind: file, types: kind.types, notResourceGroups: resourceGroups, neededOnly: true },
+      );
+  }
 
   const known = KINDS.flatMap((kind) => kind.types);
   if (others.length || !types.length) {
@@ -253,7 +266,7 @@ export const RESULT_FILES: readonly string[] = [
   "subscriptions",
   "resource-groups",
   ...KINDS.map((kind) => kind.file),
-  "virtual-networks-elsewhere",
+  ...ELSEWHERE.map(([file]) => `${file}-elsewhere`),
   "chosen-types",
   "other-types",
   "role-assignments",

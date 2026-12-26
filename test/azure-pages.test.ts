@@ -228,3 +228,26 @@ test("someone else's commands.sh is left alone, and --partial is for drawing Azu
   await expect(run(["compose", at, "--partial"])).rejects.toThrow("--partial is only for azure");
   await expect(run(["azure", "--commands", at, "--partial"])).rejects.toThrow("--partial doesn't apply");
 });
+
+test.each([
+  ["a total above its rows and no token", page([storage("one")], null, 9)],
+  ["more but a token Azure wouldn't give", page([storage("one")], "two words", 9)],
+])("rows from a file with %s are drawn, but it isn't taken for the whole", async (_, result) => {
+  await azure({ "storage-accounts.json": page([storage("one"), storage("two")]) });
+  const made = await importAzure(at);
+  await azure({ "storage-accounts.json": result });
+  const fresh = await importAzure(at, { partial: true });
+  expect(fresh.source).toContain('"one"');
+  expect(fresh.notes.warnings.join()).toMatch(/storage-accounts\.json .*is drawn, and nothing is removed/);
+  const again = await importAzure(at, { partial: true }, made);
+  expect(again.source).toBe(made.source);
+  expect(again.changes.unread).toEqual(["two"]);
+});
+
+test("interfaces from other groups come in pages too", async () => {
+  const options = { types: ["vm"], resourceGroups: ["rg-shop"] };
+  await azure({ "network-interfaces-elsewhere.json": page([], "abc") }, options);
+  const script = await rest();
+  expect(filesOf(script)).toEqual([expect.stringMatching(/^network-interfaces-elsewhere\.2-/)]);
+  expect(commandsIn(script)[0]!.command).toContain('resourceGroup !in~ ("rg-shop")');
+});

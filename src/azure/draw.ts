@@ -1,6 +1,12 @@
 /** Turns what was read from Azure into Nodes and Links: what is drawn, what it stands in and what joins it. */
-import type { ImportedLink, ImportedNode, Infrastructure, LinkOperator } from "../infrastructure.ts";
-import { asRow, asRows, asText, type Results, type Row } from "./read.ts";
+import {
+  type ImportedLink,
+  type ImportedNode,
+  type Infrastructure,
+  linkKey,
+  type LinkOperator,
+} from "../infrastructure.ts";
+import { asRow, asRows, asText, PLACE, type Results, type Row } from "./read.ts";
 import { callOf, type Kind, kindOfArm, rankOf } from "./types.ts";
 
 export interface DrawOptions {
@@ -10,6 +16,8 @@ export interface DrawOptions {
   readonly allLinks?: boolean;
   /** `resource-group` stands everything but subnets in its resource group, joined to its subnet. */
   readonly groupBy?: "network" | "resource-group";
+  /** Join every Node that any flags could have an end stand for, for an update to tell which Links are still so. */
+  readonly everyEnd?: boolean;
 }
 
 /** Anything else isn't a type of Azure's, and is left alone. */
@@ -35,6 +43,10 @@ const CANT_SHOW = `What the commands can't show, so a missing link doesn't mean 
 /** What lives in a subnet but says so only among the ids it holds. Others merely allow one in. */
 const PLACED_BY_IDS =
   /^microsoft\.(network\/(bastionhosts|azurefirewalls)|containerservice\/managedclusters|app\/managedenvironments|apimanagement\/service|cache\/redis|sql\/managedinstances|dbforpostgresql\/flexibleservers)$/;
+
+/** Folded into what it belongs to, unless all is drawn or it is chosen by name. */
+export const isFitting = (armType: string, kind: Kind = kindOfArm(armType)) =>
+  armType === CONNECTION || kind.is === "plumbing";
 
 /** Names go into a diagram of one statement to a line, and into a terminal. */
 const clean = (text: string) => text.replace(/[\p{Cc}\u2028\u2029]+/gu, " ");
@@ -62,7 +74,7 @@ const idsIn = (value: unknown): string[] => {
 
 export const drawAzure = (
   { subscriptions, groups, assignments, roles, rows, unread, fittings }: Results,
-  { all = false, allLinks = false, groupBy }: DrawOptions = {},
+  { all = false, allLinks = false, groupBy, everyEnd = false }: DrawOptions = {},
 ): Infrastructure => {
   const nodes = new Map<string, ImportedNode>();
   const leftOut = new Map<string, number>();
@@ -107,8 +119,7 @@ export const drawAzure = (
   /** The Platform for whatever is in no subnet: its resource group, or else its subscription. */
   const groupOf = (row: Row): string | undefined => {
     const id = keyOf(row.id)!;
-    const [, sub = keyOf(row.subscriptionId), group = keyOf(row.resourceGroup)] =
-      /^\/subscriptions\/([^/]+)(?:\/resourcegroups\/([^/]+))?/.exec(id) ?? [];
+    const [, sub = keyOf(row.subscriptionId), group = keyOf(row.resourceGroup)] = PLACE.exec(id) ?? [];
     if (!sub) return undefined;
     const parent = subscription(sub);
     if (!group) return parent;
@@ -128,10 +139,13 @@ export const drawAzure = (
     string,
     { row: Row; armType: string; kind: Kind; isNeededOnly: boolean; isUnchosen: boolean }
   >();
-  for (const { row, isNeededOnly, isUnchosen = false } of rows) {
+  const used = new Set(rows.flatMap(({ row }) => asRows(row.networkInterfaces).flatMap((one) => idOf(one) ?? [])));
+  for (const { row, isNeededOnly, isUnchosen = false, isElsewhere } of rows) {
     const key = keyOf(row.id);
     const armType = keyOf(row.type);
     if (!key || !armType || !ARM_TYPE.test(armType) || things.has(key)) continue;
+    // Another group's interface is only there to place what was chosen.
+    if (isElsewhere && armType === INTERFACE && !used.has(key)) continue;
     things.set(key, {
       row,
       armType,
@@ -219,8 +233,8 @@ export const drawAzure = (
     const found = [...new Set(subnetsOf(key))];
     if (armType === NAT_GATEWAY && !isByGroup) {
       // It serves subnets rather than standing in one.
-      const networks = new Set(found.flatMap((subnet) => networkOf.get(subnet)?.() ?? []));
-      return networks.size === 1 ? [...networks][0] : groupOf(row);
+      const served = new Set(found.flatMap((subnet) => networkOf.get(subnet)?.() ?? []));
+      return served.size === 1 ? [...served][0] : groupOf(row);
     }
     const isShared = found.length > 1 && (armType === NSG || armType === ROUTE_TABLE);
     const subnet = isShared ? undefined : found.find((one) => subnets.has(one));
@@ -238,7 +252,7 @@ export const drawAzure = (
     // What wasn't chosen isn't missed.
     if (kind.is === "platform" || isUnchosen || (isNeededOnly && !all)) continue;
     // A connection is the Link between two gateways, not a thing.
-    if ((kind.is === "plumbing" || armType === CONNECTION) && !all && !fittings?.has(armType)) {
+    if (isFitting(armType, kind) && !all && !fittings?.has(armType)) {
       count(leftOut, armType);
       continue;
     }
@@ -266,22 +280,27 @@ export const drawAzure = (
   }
 
   const unreadIds = new Set<string>();
-  /** The Node that stands for an id: its own, or that of what it is a part or fitting of. */
-  const nodeOf = (id: string): string | undefined => {
+  /** The Node that stands for an id: its own, or that of what it is a part or fitting of. All of them, if `everyEnd`. */
+  const nodesOf = (id: string, owned = new Set<string>()): string[] => {
     const whole = WHOLE_ID.exec(id)?.[0];
-    if (!whole) return undefined;
+    if (!whole) return [];
+    const found: string[] = [];
     for (let at = id; at.length >= whole.length; at = at.replace(/\/[^/]*\/[^/]*$/, "")) {
-      if (nodes.has(at)) return at;
-      if (subnets.has(at)) return undefined;
+      if (nodes.has(at)) {
+        found.push(at);
+        if (!everyEnd) return found;
+      }
+      if (subnets.has(at)) return found;
       const thing = things.get(at);
       if (thing?.armType === INTERFACE) {
         const owner = owners.get(at);
-        return owner === undefined || owner === at ? undefined : nodeOf(owner);
+        if (owner !== undefined && owner !== at && !owned.has(owner)) found.push(...nodesOf(owner, owned.add(owner)));
+        return found;
       }
-      if (thing && at === whole) return undefined;
+      if (thing && at === whole) return found;
     }
-    unreadIds.add(whole);
-    return undefined;
+    if (!found.length) unreadIds.add(whole);
+    return found;
   };
 
   const links = new Map<string, ImportedLink>();
@@ -304,7 +323,7 @@ export const drawAzure = (
     isPlacing = false,
   ) => {
     if (!from || !to || from === to || isWithin(from, to) || isWithin(to, from)) return;
-    const pair = [from, to].sort().join(" & ");
+    const pair = linkKey([from, to]);
     if (links.has(pair)) return;
     const ends = [from, to];
     const isOf = (type: string) => ends.some((end) => things.get(end)?.armType === type);
@@ -338,8 +357,8 @@ export const drawAzure = (
   };
   /** Both ends are looked up, so that each one that wasn't read is counted. */
   const join = (from: unknown, to: unknown, operator?: LinkOperator, label?: string) => {
-    const [a, b] = [from, to].map((id) => nodeOf(keyOf(id) ?? ""));
-    link(a, b, operator, label);
+    const [starts, ends] = [from, to].map((id) => nodesOf(keyOf(id) ?? ""));
+    for (const a of starts!) for (const b of ends!) link(a, b, operator, label);
   };
 
   for (const [from, to] of placed) link(from, to, "---", undefined, false, true);
@@ -361,8 +380,7 @@ export const drawAzure = (
     const { id: _own, ids, ...held } = row;
     // A subnet among the ids found inside is one that is let in, by a firewall rule: no join.
     const found = [...idsIn(held), ...idsIn(ids).filter((id) => !id.includes("/subnets/"))];
-    const from = nodeOf(key);
-    for (const id of found) link(from, nodeOf(id));
+    for (const id of found) join(key, id);
   }
   /** The things that hold each identity, by its id. One shared by several is held by each. */
   const holders = new Map<string, string[]>();
@@ -389,15 +407,15 @@ export const drawAzure = (
       count(leftOut, "roles of identities that nothing drawn holds");
       continue;
     }
-    const to = nodeOf(scope);
-    if (!to) continue;
+    const targets = nodesOf(scope);
     const name = clean(roleNames.get(guidOf(one.roleDefinitionId)) ?? "Unnamed role");
-    for (const from of held) {
-      const pair = `${from} ${to}`;
-      const found = permitted.get(pair) ?? { from, to, names: new Set<string>() };
-      permitted.set(pair, found);
-      found.names.add(name);
-    }
+    for (const to of targets)
+      for (const from of held) {
+        const pair = `${from} ${to}`;
+        const found = permitted.get(pair) ?? { from, to, names: new Set<string>() };
+        permitted.set(pair, found);
+        found.names.add(name);
+      }
   }
   for (const { from, to, names } of permitted.values()) link(from, to, "-->", [...names].sort().join(", "), true);
   for (const [pair, detail] of hidden) if (!links.has(pair)) count(leftOut, detail);
@@ -414,7 +432,10 @@ export const drawAzure = (
     links: [...links.values()],
     moved: [],
     notes: {
-      warnings: unread.map(([file, why]) => `${file} ${why}, so it wasn't read. Run its command again.`),
+      warnings: unread.map(([file, why, isDrawn]) => {
+        const so = isDrawn ? ". What it holds is drawn, and nothing is removed because of it" : ", so it wasn't read";
+        return `${file} ${why}${so}. Run its command again.`;
+      }),
       leftOut,
       plain: plainly,
       footnote: CANT_SHOW,

@@ -22,13 +22,17 @@ export interface Results {
   readonly assignments: readonly Row[];
   readonly roles: readonly Row[];
   /** Each row of the other files, and how it was asked for: only to place or join something else, or by name. */
-  readonly rows: readonly ({ readonly row: Row; readonly isUnchosen?: boolean } & Asked)[];
+  readonly rows: readonly ({
+    readonly row: Row;
+    readonly isUnchosen?: boolean;
+    readonly isElsewhere?: boolean;
+  } & Asked)[];
   /** The words given to `--types` when the commands were written. */
   readonly types: readonly string[];
   /** Fittings that were chosen by name, so are drawn. */
   readonly fittings?: ReadonlySet<string>;
-  /** The files that count as not read, each with why. */
-  readonly unread: readonly (readonly [file: string, why: string])[];
+  /** The files that count as not read, each with why. What one did hold may be drawn all the same. */
+  readonly unread: readonly (readonly [file: string, why: string, isDrawn?: boolean])[];
   /** What `plan.json` says was asked for by each command that finished. */
   readonly finished: readonly Row[];
   /** Every command there is was asked for, of everything, and finished. */
@@ -41,6 +45,9 @@ interface Asked {
   readonly isNeededOnly: boolean;
   readonly isNamed: boolean;
 }
+
+/** The subscription and resource group in an id. */
+export const PLACE = /^\/subscriptions\/([^/]+)(?:\/resourcegroups\/([^/]+))?/;
 
 export const asRow = (value: unknown): Row =>
   value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Row) : {};
@@ -149,8 +156,8 @@ export const readResults = async (folder: string, partial = false): Promise<Resu
   const groups: Row[] = [];
   const assignments: Row[] = [];
   const roles: Row[] = [];
-  const rows: ({ row: Row } & Asked)[] = [];
-  const unread: (readonly [string, string])[] = [];
+  const rows: ({ row: Row; isElsewhere: boolean } & Asked)[] = [];
+  const unread: (readonly [string, string, boolean?])[] = [];
   const left: NextPage[] = [];
   const finished: Row[] = [];
   let read = 0;
@@ -162,6 +169,8 @@ export const readResults = async (folder: string, partial = false): Promise<Resu
     let next: NextPage | undefined;
     let total: unknown;
     let why: string | undefined;
+    // The page `why` is about was read, and its rows kept.
+    let isDrawn = false;
     // A page that is missing ends this, at the latest.
     for (let number = 1; ; number++) {
       const page = await pageAt(join(folder, at), file === "subscriptions.json");
@@ -174,8 +183,10 @@ export const readResults = async (folder: string, partial = false): Promise<Resu
       next = undefined;
       if (page.token == null) break;
       if (!isSkipToken(page.token)) {
-        if (partial) why = "has more, but no skip token to fetch it with";
-        else
+        if (partial) {
+          why = "has more, but no skip token to fetch it with";
+          isDrawn = data.length > 0;
+        } else
           throw new ImportError(
             `${at} says there is more, but its skip token isn't one Azure would give. Write the commands again with --commands and --force, or draw what there is with --partial.`,
           );
@@ -188,12 +199,13 @@ export const readResults = async (folder: string, partial = false): Promise<Resu
     if (next) left.push(next);
     // Azure can cut a result short and give no token for the rest.
     else if (!why && typeof total === "number" && total > data.length) {
-      unread.push([file, "doesn't hold every result"]);
-      continue;
+      why = "doesn't hold every result";
+      isDrawn = data.length > 0;
+      at = file;
     }
-    if (why) unread.push([at, why]);
+    if (why) unread.push([at, why, isDrawn]);
     // The first page is all there is to go on.
-    if (why && at === file) continue;
+    if (why && at === file && !isDrawn) continue;
     read++;
     if (asked && !why) finished.push(asked);
     const found = asRows(data);
@@ -201,7 +213,11 @@ export const readResults = async (folder: string, partial = false): Promise<Resu
     else if (file === "resource-groups.json") for (const row of found) groups.push(row);
     else if (file === "role-assignments.json") for (const row of found) assignments.push(row);
     else if (file === "role-names.json") for (const row of found) roles.push(row);
-    else for (const row of found) rows.push({ row, isNeededOnly, isNamed });
+    else {
+      // Asked for from the resource groups that weren't chosen.
+      const isElsewhere = asked?.notResourceGroups !== undefined;
+      for (const row of found) rows.push({ row, isNeededOnly, isNamed, isElsewhere });
+    }
   }
   if (!read)
     throw new ImportError(

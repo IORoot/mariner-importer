@@ -4,9 +4,7 @@
  */
 import type { Reading } from "../infrastructure.ts";
 import { drawAzure } from "./draw.ts";
-import { asText, type Results, type Row } from "./read.ts";
-
-const PLACE = /^\/subscriptions\/([^/]+)(?:\/resourcegroups\/([^/]+))?/;
+import { asText, PLACE, type Results, type Row } from "./read.ts";
 
 /** Azure's name for the type of the thing with this id; nothing for a resource group. */
 const typeOf = (key: string): string | undefined => {
@@ -45,7 +43,7 @@ const asks = (asked: Row, type: string | undefined, group: string | undefined): 
 export const readingOf = (results: Results): Reading => {
   const { subscriptions, groups, rows, finished, isWhole } = results;
   // Everything there is in the results, whether or not this import draws it.
-  const everything = { all: true, allLinks: true };
+  const everything = { all: true, allLinks: true, everyEnd: true };
   const whole = { ...results, rows: rows.map(({ row }) => ({ row, isNeededOnly: false, isNamed: false })) };
   const full = drawAzure(whole, everything);
   // The Links that stand for where things are, too: they are still so however the diagram is grouped.

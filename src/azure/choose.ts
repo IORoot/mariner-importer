@@ -4,10 +4,9 @@
  */
 import { ImportError } from "../infrastructure.ts";
 import { choose } from "./commands.ts";
-import type { DrawOptions } from "./draw.ts";
+import { type DrawOptions, isFitting } from "./draw.ts";
 import { KINDS } from "./kinds.ts";
-import { asText, type Results, type Row } from "./read.ts";
-import { kindOfArm } from "./types.ts";
+import { asText, PLACE, type Results, type Row } from "./read.ts";
 
 /** A type or resource group that can be left out, and how many things it has. */
 export interface Choice {
@@ -29,11 +28,8 @@ export interface AzureOptions extends DrawOptions {
   readonly pick?: (choices: readonly Choice[]) => Promise<readonly Choice[]>;
 }
 
-const PLACE = /^\/subscriptions\/([^/]+)(?:\/resourcegroups\/([^/]+))?/;
-
 const typeOf = (row: Row) => asText(row.type)?.toLowerCase() ?? "";
 const placeOf = (row: Row) => PLACE.exec(asText(row.id)?.toLowerCase() ?? "") ?? [];
-const isFitting = (type: string) => type === "microsoft.network/connections" || kindOfArm(type).is === "plumbing";
 
 /**
  * The fittings these words name, which are therefore drawn: by Azure's name for one, or a short name that means
@@ -46,7 +42,7 @@ const fittingsNamed = (words: readonly string[]): ReadonlySet<string> =>
       .flatMap((word) =>
         word.includes("/")
           ? [word]
-          : KINDS.filter((kind) => kind.names.includes(word) && kind.types.every(isFitting)).flatMap(
+          : KINDS.filter((kind) => kind.names.includes(word) && kind.types.every((type) => isFitting(type))).flatMap(
               (kind) => kind.types,
             ),
       ),

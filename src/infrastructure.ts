@@ -30,6 +30,9 @@ export interface ImportedLink {
   readonly label?: string;
 }
 
+/** A Link's key, whichever way round it goes. */
+export const linkKey = (ends: readonly string[]): string => [...ends].sort().join(" & ");
+
 export type ImportType = "terraform" | "compose" | "kubernetes" | "azure";
 
 export interface Infrastructure {

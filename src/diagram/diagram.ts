@@ -1,5 +1,5 @@
 /** Writes imported infrastructure into a Source, new or existing, leaving alone whatever the author did to it. */
-import type { ImportedLink, ImportedNode, Infrastructure } from "../infrastructure.ts";
+import { type ImportedLink, type ImportedNode, type Infrastructure, linkKey } from "../infrastructure.ts";
 import { type Line, type LinkLine, type NodeLine, readLine, splitAttributes, unplace, writeLine } from "./lines.ts";
 import { emptyRecord, type ImportRecord, type RecordedLink, type RecordedNode } from "./record.ts";
 
@@ -191,7 +191,7 @@ const carried = (record: ImportRecord, { moved, nodes }: Infrastructure): Import
     return [nameOf(key), { ...node, ...(node.parent && { parent: nameOf(node.parent) }) }] as const;
   });
   const links = Object.entries(record.links).map(
-    ([key, link]) => [key.split(" & ").map(nameOf).sort().join(" & "), link] as const,
+    ([key, link]) => [linkKey(key.split(" & ").map(nameOf)), link] as const,
   );
   return { ...record, nodes: Object.fromEntries(renamed), links: Object.fromEntries(links) };
 };
@@ -268,7 +268,7 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
     if (splitAttributes(lineOf(key)!.attributes ?? "").some((one) => one.startsWith("at:"))) return false;
     if (groupBy === undefined) return isRegrouped;
     // Leaving a Platform with no Link to it would lose where it was, if that wasn't read this time.
-    return reading.isWhole || wantedLinks.has([key, recorded.parent].sort().join(" & "));
+    return reading.isWhole || wantedLinks.has(linkKey([key, recorded.parent]));
   };
   /** Whether one of two ids on the page stands on the other. */
   const isNested = (a: string, b: string) => {

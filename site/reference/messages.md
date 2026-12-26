@@ -100,10 +100,10 @@ The folder of results is read as a whole.
 ***virtual-machines.json* is missing, so it wasn't read. Run its command again.**\
 Also said of a file that is empty, isn't JSON, can't be opened or doesn't hold results. See [Results that are missing](/importers/azure#missing).
 
-***virtual-machines.json* has more, but no skip token to fetch it with, so it wasn't read. Run its command again.**\
-Said with [`--partial`](/reference/command#partial), of a file whose skip token isn't one Azure would give. What the file does hold is drawn.
+***virtual-machines.json* has more, but no skip token to fetch it with. What it holds is drawn, and nothing is removed because of it. Run its command again.**\
+Said with [`--partial`](/reference/command#partial), of a file whose skip token isn't one Azure would give.
 
-***virtual-machines.json* doesn't hold every result, so it wasn't read. Run its command again.**\
+***virtual-machines.json* doesn't hold every result. What it holds is drawn, and nothing is removed because of it. Run its command again.**\
 Azure cut the result short without saying how to get the rest.
 
 **plan.json doesn't say what was asked for, so an update removes nothing.**\
