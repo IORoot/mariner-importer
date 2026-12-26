@@ -45,7 +45,8 @@ export const importInfrastructure = async (infrastructure: Infrastructure, exist
     if (importType === "azure") {
       const source = !existing
         ? await arrangeGrids(written.source)
-        : written.changes.removed.length
+        : // A change of grouping takes things from beside others, as removing them does.
+          written.changes.removed.length || existing.record.groupBy !== infrastructure.groupBy
           ? await holdPlaces(existing.source, written.source)
           : written.source;
       written = { ...written, source };
@@ -90,4 +91,11 @@ export const importKubernetes = async (
 
 /** Imports a folder of results from the Azure commands. */
 export const importAzure = async (folder: string, options: AzureOptions = {}, existing?: Diagram): Promise<Imported> =>
-  importInfrastructure(await readAzure(folder, options), existing);
+  importInfrastructure(
+    // Without the option, as the diagram was last grouped.
+    await readAzure(folder, {
+      ...options,
+      ...(!options.groupBy && existing?.record.groupBy && { groupBy: existing.record.groupBy }),
+    }),
+    existing,
+  );

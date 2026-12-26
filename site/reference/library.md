@@ -30,7 +30,7 @@ Imports a folder of [manifests](/importers/kubernetes), [charts](/importers/helm
 
 <<< @/examples/out/signature-importAzure.ts
 
-Imports a folder of results from the [Azure](/importers/azure) commands, with [`AzureOptions`](#AzureOptions). It is one [import](/learn/what-an-import-is#import). An [update](/importers/azure#again) removes only what has gone, and moves nothing.
+Imports a folder of results from the [Azure](/importers/azure) commands, with [`AzureOptions`](#AzureOptions). It is one [import](/learn/what-an-import-is#import). An [update](/importers/azure#again) removes only what has gone, and moves nothing unless the [grouping](/importers/azure#group-by) changes.
 
 ### `importInfrastructure` {#importInfrastructure}
 
@@ -88,6 +88,7 @@ The paths are the same as [the command's](/reference/command#every-import-type):
 | `resourceGroups` | [`--resource-group`](/reference/command#resource-group) |
 | `subscriptions` | [`--subscription`](/reference/command#subscription) |
 | `partial` | [`--partial`](/reference/command#partial) |
+| `groupBy` | [`--group-by`](/reference/command#group-by). Without it, [`importAzure`](#importAzure) uses what the record of `existing` says |
 | `pick` | the [list at a terminal](/importers/azure#part). It is given a list of `{ of, name, count }`, where `of` is `type` or `resource-group`, and returns those to leave out. It isn't called if any of the three above is given |
 
 ### `TerraformOptions` {#TerraformOptions}

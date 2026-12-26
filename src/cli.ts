@@ -51,12 +51,13 @@ Kubernetes manifests, Helm charts and Kustomize overlays
       --namespace <name>    Where whatever names no namespace goes
 
 Azure: the importer never runs az. It writes commands that only read, for you to run, then draws the folder.
-The last three narrow the commands or the folder. At a terminal, a folder with none of them asks what to draw.
+--types and the two after it narrow the commands or the folder. At a terminal, a folder with none of them asks what to draw.
       --commands <folder>       Write commands.sh there, and run nothing
       --types <a,b>             Only these types, such as vm,nsg
       --resource-group <name>   Only this resource group; repeatable
       --subscription <id>       Only this subscription; repeatable
-      --partial                 Draw a folder that hasn't all the results`;
+      --partial                 Draw a folder that hasn't all the results
+      --group-by <how>          What things stand in: network (the default) or resource-group`;
 
 /** The options that only some import types have. */
 const ONLY = {
@@ -72,6 +73,7 @@ const ONLY = {
   "resource-group": "azure",
   subscription: "azure",
   partial: "azure",
+  "group-by": "azure",
 } as const satisfies Record<string, ImportType>;
 
 const list = (title: string, items: readonly string[], most = 12): string[] =>
@@ -208,6 +210,7 @@ export const run = async (
       "resource-group": { type: "string", multiple: true },
       subscription: { type: "string", multiple: true },
       partial: { type: "boolean" },
+      "group-by": { type: "string" },
       all: { type: "boolean" },
       "all-links": { type: "boolean" },
       "dry-run": { type: "boolean" },
@@ -230,6 +233,10 @@ export const run = async (
     if (values[option as keyof typeof ONLY] !== undefined && only !== kind)
       throw new ImportError(`--${option} is only for ${only}.`);
 
+  const groupBy = values["group-by"];
+  if (groupBy !== undefined && groupBy !== "network" && groupBy !== "resource-group")
+    throw new ImportError(`--group-by takes network or resource-group, not "${groupBy}".`);
+
   const narrowing = {
     types: (values.types ?? []).flatMap((one) => one.split(",")).filter(Boolean),
     resourceGroups: values["resource-group"] ?? [],
@@ -237,7 +244,7 @@ export const run = async (
   };
   if (kind === "azure" && values.commands !== undefined) {
     if (folder !== undefined) throw new ImportError("Give azure a folder of results or --commands, not both.");
-    for (const option of ["output", "root", "all", "all-links", "partial"] as const)
+    for (const option of ["output", "root", "all", "all-links", "partial", "group-by"] as const)
       if (values[option] !== undefined) throw new ImportError(`--${option} doesn't apply to --commands.`);
     const commands = azureCommands(narrowing);
     if (values["dry-run"]) {
@@ -288,6 +295,7 @@ export const run = async (
           {
             ...common,
             ...narrowing,
+            ...(groupBy && { groupBy }),
             partial: values.partial ?? false,
             ...(terminal && { pick: picker(terminal) }),
           },

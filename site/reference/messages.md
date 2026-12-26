@@ -33,6 +33,9 @@ The value given to [`--types`](/reference/command#types) is neither a short name
 **"*value*" isn't a subscription id. It looks like 00000000-0000-0000-0000-000000000000: names can't be looked up.**\
 [`--subscription`](/reference/command#subscription) takes the id, which `az account list` shows.
 
+**--group-by takes network or resource-group, not "*value*".**\
+See [`--group-by`](/reference/command#group-by).
+
 **"*name*" can't be the name of a resource group.**\
 Azure allows letters, numbers, `_`, `-`, `.` and brackets, and no `.` at the end.
 

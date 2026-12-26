@@ -8,6 +8,8 @@ export interface DrawOptions {
   readonly all?: boolean;
   /** Draw the Links that are usually too many to read. `all` does too. */
   readonly allLinks?: boolean;
+  /** `resource-group` stands everything but subnets in its resource group, joined to its subnet. */
+  readonly groupBy?: "network" | "resource-group";
 }
 
 /** Anything else isn't a type of Azure's, and is left alone. */
@@ -60,7 +62,7 @@ const idsIn = (value: unknown): string[] => {
 
 export const drawAzure = (
   { subscriptions, groups, assignments, roles, rows, unread, fittings }: Results,
-  { all = false, allLinks = false }: DrawOptions = {},
+  { all = false, allLinks = false, groupBy }: DrawOptions = {},
 ): Infrastructure => {
   const nodes = new Map<string, ImportedNode>();
   const leftOut = new Map<string, number>();
@@ -210,16 +212,21 @@ export const drawAzure = (
     });
   };
 
+  const isByGroup = groupBy === "resource-group";
+  /** What would stand in a subnet, with the subnet, when it stands in its resource group instead. */
+  const placed: (readonly [string, string])[] = [];
   const home = (key: string, armType: string, row: Row): string | undefined => {
     const found = [...new Set(subnetsOf(key))];
-    if (armType === NAT_GATEWAY) {
+    if (armType === NAT_GATEWAY && !isByGroup) {
       // It serves subnets rather than standing in one.
       const networks = new Set(found.flatMap((subnet) => networkOf.get(subnet)?.() ?? []));
       return networks.size === 1 ? [...networks][0] : groupOf(row);
     }
     const isShared = found.length > 1 && (armType === NSG || armType === ROUTE_TABLE);
     const subnet = isShared ? undefined : found.find((one) => subnets.has(one));
-    if (subnet) return subnets.get(subnet)!();
+    if (subnet && !isByGroup) return subnets.get(subnet)!();
+    if (subnet) placed.push([key, subnets.get(subnet)!()]);
+    if (isByGroup) return groupOf(row);
     // A developer bastion names its network and no subnet.
     const network = armType === BASTION ? idsIn(row.ids).find((id) => networks.has(id)) : undefined;
     return network ? networks.get(network)!() : groupOf(row);
@@ -293,14 +300,17 @@ export const drawAzure = (
     operator?: LinkOperator,
     label?: string,
     isPermission = false,
+    // Where something stands, said as a Link: never one of those too many to read.
+    isPlacing = false,
   ) => {
     if (!from || !to || from === to || isWithin(from, to) || isWithin(to, from)) return;
     const pair = [from, to].sort().join(" & ");
     if (links.has(pair)) return;
     const ends = [from, to];
     const isOf = (type: string) => ends.some((end) => things.get(end)?.armType === type);
-    const detail =
-      isPermission && !showAll
+    const detail = isPlacing
+      ? ""
+      : isPermission && !showAll
         ? "permission links"
         : isOf(NSG) && !showGroups
           ? "security group links"
@@ -332,6 +342,7 @@ export const drawAzure = (
     link(a, b, operator, label);
   };
 
+  for (const [from, to] of placed) link(from, to, "---", undefined, false, true);
   for (const [key, { row, armType }] of things) {
     if (armType === NETWORK)
       for (const one of asRows(row.peerings)) join(key, idOf(properties(one).remoteVirtualNetwork), "<-->", "Peering");
@@ -398,6 +409,7 @@ export const drawAzure = (
 
   return {
     importType: "azure",
+    ...(isByGroup && { groupBy }),
     nodes: [...nodes.values()],
     links: [...links.values()],
     moved: [],

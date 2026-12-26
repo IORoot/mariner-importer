@@ -14,6 +14,7 @@ Built with Mariner.js 0.5.4.
 - Shows which Azure apps and virtual machines may use which services, from their role assignments, with `--all-links`.
 - Draws part of an Azure folder, with `--types`, `--resource-group` and `--subscription` or by unticking from a list, and draws a fitting chosen by name.
 - Stands things from Azure that have no links in a grid, instead of one long column, in a new diagram.
+- Groups an Azure diagram by resource group instead of by network, with `--group-by resource-group`, and moves what is there when you change it.
 
 ### Bug fixes
 
