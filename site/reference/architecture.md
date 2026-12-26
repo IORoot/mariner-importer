@@ -48,7 +48,7 @@ It edits the source line by line, so comments, spacing and anything added by han
 
 | To | Change |
 |---|---|
-| draw another [Azure type](/reference/azure-types) | the tables in `src/terraform/azure/types.ts` |
+| draw another [Azure type](/reference/azure-types) | the tables in `src/azure/types.ts` |
 | change what joins two Azure resources, or which way | `src/terraform/azure/draw.ts` |
 | recognise another [container image](/reference/container-images) | the list in `src/containers/images.ts` |
 | find a service named in a new kind of setting | `src/containers/hosts.ts` |

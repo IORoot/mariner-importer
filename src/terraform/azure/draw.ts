@@ -4,6 +4,7 @@ import { within } from "../evaluate.ts";
 import { Resource } from "../resource.ts";
 import { isList, isMap, known, type Reference, textOf, type Value } from "../value.ts";
 import type { Root, Workspace } from "../workspace.ts";
+import { rankOf } from "../../azure/types.ts";
 import { azureType, type Kind, kindOf, lookupType, productName } from "./types.ts";
 
 /** A Node while it is being worked out. */
@@ -43,22 +44,6 @@ const JOINS = /_(association|attachment|connection|integration)$/;
 /** Hidden things that join nothing worth a line. */
 const NEVER_JOINS =
   /^azurerm_(monitor_|log_analytics_|management_lock|backup_)|_rule(_collection.*)?$|_record$|_extension$/;
-
-/** Which way things call: a gateway calls apps, and apps call services. */
-const RANKS: readonly (readonly [number, RegExp])[] = [
-  [0, /^azure-(app-gateway|front-door|load-balancer|api-management)$/],
-  [1, /^azure-(vm|vm-scale-set|app-service|functions|aks|container-apps|logic-apps)$/],
-  [
-    2,
-    /^azure-(container-registry|storage-account|managed-disk|sql-database|postgresql|cosmos-db|redis|key-vault|service-bus|event-hubs|event-grid|monitor|ai-foundry)$/,
-  ],
-];
-const CALLERS = /data factory|databricks|machine learning|container group|batch|synapse/i;
-const SERVICES = /MySQL|MariaDB|search|app configuration|signalr|web pubsub/i;
-const rankOf = ({ kind }: Drawn): number | undefined => {
-  if (kind.product) return CALLERS.test(kind.product) ? 1 : SERVICES.test(kind.product) ? 2 : undefined;
-  return RANKS.find(([, types]) => types.test(kind.type))?.[0];
-};
 
 const GENERIC = /^(this|main|default|example|res|resource|rg|vnet|snet|subnet|primary|self)$/i;
 
@@ -424,7 +409,7 @@ class Drawing {
   #actorsOf(resource: Resource): Drawn[] {
     if (azureType(resource) !== IDENTITY) return [this.#nodeOf(resource)].flatMap((one) => one ?? []);
     const users = (this.#users.get(resource) ?? []).flatMap((user) => this.#nodeOf(user) ?? []);
-    return [...new Set(users)].filter((user) => rankOf(user) === 1);
+    return [...new Set(users)].filter((user) => rankOf(user.kind) === 1);
   }
 
   #link(
@@ -444,7 +429,7 @@ class Drawing {
     let ends: [Drawn, Drawn] = [from, to];
     let drawn = operator;
     if (!drawn) {
-      const [a, b] = [rankOf(from), rankOf(to)];
+      const [a, b] = [rankOf(from.kind), rankOf(to.kind)];
       const calls = a !== undefined && b !== undefined && (a !== b || a === 1);
       drawn = calls ? "-->" : "---";
       if (calls && a > b) ends = [to, from];

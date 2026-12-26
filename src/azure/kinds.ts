@@ -175,7 +175,7 @@ export const KINDS: readonly AzureKind[] = [
   kind(
     "vpn-gateways",
     "vpn-gateway",
-    "network/virtualnetworkgateways",
+    "network/virtualnetworkgateways network/vpngateways",
     [
       "Reads your VPN and ExpressRoute gateways: their names and subnets.",
       "Used to draw each gateway in its network. Skip it and none appear.",
@@ -245,7 +245,7 @@ export const KINDS: readonly AzureKind[] = [
   plain(
     "postgresql-servers",
     "postgresql",
-    "dbforpostgresql/flexibleservers dbforpostgresql/servers",
+    "dbforpostgresql/flexibleservers dbforpostgresql/servers dbforpostgresql/servergroupsv2",
     "PostgreSQL servers",
     NETWORKED,
   ),
@@ -265,6 +265,12 @@ export const KINDS: readonly AzureKind[] = [
     ],
     ["source = properties.source", IDS],
   ),
-  plain("monitoring", "monitor", "operationalinsights/workspaces insights/components", "monitoring workspaces"),
+  plain(
+    "monitoring",
+    "monitor",
+    "operationalinsights/workspaces insights/components monitor/accounts",
+    "monitoring workspaces",
+  ),
+  plain("logic-workflows", "logic-apps", "logic/workflows", "Logic Apps workflows"),
   plain("ai-services", "ai-foundry", "cognitiveservices/accounts", "AI services"),
 ];

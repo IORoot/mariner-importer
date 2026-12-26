@@ -49,12 +49,12 @@ const site = 'https://ioroot.github.io/mariner-docs/syntax/entity-types';
 const row = (type, names) => `| [\`${type}\`](${site}#${type}) | ${names.map((name) => `\`${name}\``).join(', ')} |`;
 
 const tables = () => {
-  const azure = 'terraform/azure/types.ts';
+  const azure = 'azure/types.ts';
   const platforms = Object.entries(table(azure, 'PLATFORMS')).map(([name, type]) => row(type, [name]));
   const objects = Object.entries(table(azure, 'OBJECTS')).map(([type, names]) =>
     row(`azure-${type}`, names.split(' ').map((name) => `azurerm_${name}`)));
   out.set('azure-types.md', `| Mariner type | Terraform resources |\n|---|---|\n${[...platforms, ...objects].join('\n')}\n`);
-  const modules = Object.entries(table(azure, 'VERIFIED_MODULES'))
+  const modules = Object.entries(table('terraform/azure/types.ts', 'VERIFIED_MODULES'))
     .filter(([name]) => !name.includes('/'))
     .map(([name, type]) => `| \`avm-res-${name}\` | \`azurerm_${type}\` |`);
   out.set('azure-modules.md', `| Module | Drawn as |\n|---|---|\n${modules.join('\n')}\n`);
