@@ -246,7 +246,7 @@ const joins = async (source: string) => {
   const labels = new Map(
     [...source.matchAll(/^\s*[\w-]+ ([\w-]+) "([^"]*)"/gm)].map(([, key, label]) => [key!, label!.split("\\n")[0]!]),
   );
-  return [...source.matchAll(/^([\w-]+) (-->|---|<-->) ([\w-]+)(.*?) \[id: /gm)]
+  return [...source.matchAll(/^([\w-]+) (-->|---|<-->) ([\w-]+)(.*?) \[(?:[^\]]*, )?id: /gm)]
     .map(([, from, operator, to, label]) => `${labels.get(from!)} ${operator} ${labels.get(to!)}${label}`)
     .sort();
 };

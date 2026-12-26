@@ -1,6 +1,21 @@
 /** Writes imported infrastructure into a Source, new or existing, leaving alone whatever the author did to it. */
-import { type ImportedLink, type ImportedNode, type Infrastructure, linkKey } from "../infrastructure.ts";
-import { type Line, type LinkLine, type NodeLine, readLine, splitAttributes, unplace, writeLine } from "./lines.ts";
+import {
+  type ImportedLink,
+  type ImportedNode,
+  type Infrastructure,
+  linkKey,
+  type LinkMeaning,
+} from "../infrastructure.ts";
+import {
+  type Line,
+  type LinkLine,
+  type NodeLine,
+  readLine,
+  splitAttributes,
+  unplace,
+  unrouted,
+  writeLine,
+} from "./lines.ts";
 import { emptyRecord, type ImportRecord, type RecordedLink, type RecordedNode } from "./record.ts";
 
 export interface Diagram {
@@ -39,14 +54,22 @@ const asId = (text: string): string => {
 
 const iconAttribute = (icon: string) => `icon: https://cdn.simpleicons.org/${icon} on top`;
 
+/** Green and red are kept for allow and deny. */
+const COLOURS: Record<LinkMeaning, string> = { part: "#2563eb" };
+
 const linkText = (
   id: string,
   from: string,
   to: string,
-  { operator, label }: Pick<ImportedLink, "operator" | "label">,
+  {
+    operator,
+    label,
+    meaning,
+  }: Pick<ImportedLink, "operator" | "label"> & { readonly meaning?: LinkMeaning | undefined },
 ) => {
   const said = label === undefined ? "" : /^[\w][\w /-]*$/.test(label) ? ` : ${label}` : ` : "${asLabel(label)}"`;
-  return `${from} ${operator} ${to}${said} [id: ${id}]`;
+  const colour = meaning ? `color: ${COLOURS[meaning]}, ` : "";
+  return `${from} ${operator} ${to}${said} [${colour}id: ${id}]`;
 };
 
 class Page {
@@ -205,6 +228,8 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
   const wantedLinks = new Set(infrastructure.links.map((link) => link.key));
   /** The ids of what has moved because of how the diagram is grouped. */
   const regrouped = new Set<string>();
+  /** The ids of all that has moved. */
+  const movedIds = new Set<string>();
   const changes = {
     added: [] as string[],
     removed: [] as string[],
@@ -376,6 +401,7 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
       const stays = reading && !isRegrouping && !(recorded.parent && removed.has(recorded.parent));
       if (!stays && unmoved.has(key) && page.parents().get(line.id) !== (parent && idOf.get(parent))) {
         page.move(line, lineOf(parent));
+        movedIds.add(line.id);
         if (isRegrouping) regrouped.add(line.id);
         isChanged = true;
       }
@@ -424,7 +450,7 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
     }
     if (line && !link.deleted) page.lines.splice(page.lines.indexOf(line), 1);
   }
-  for (const { key, from, to, operator, label } of infrastructure.links) {
+  for (const { key, from, to, operator, label, meaning } of infrastructure.links) {
     const [start, end] = [idOf.get(from), idOf.get(to)];
     const recorded = before.links[key];
     const entry = { operator, ...(label !== undefined && { label }) };
@@ -437,8 +463,8 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
       const same = recorded.operator === operator && recorded.label === label;
       const direction = line.from === start ? [start, end] : [end, start];
       // Only a line that is just as it was written is written again.
-      if (!same && line.text.trim() === linkText(recorded.id, direction[0]!, direction[1]!, recorded)) {
-        line.text = linkText(recorded.id, start, end, entry);
+      if (!same && line.text.trim() === linkText(recorded.id, direction[0]!, direction[1]!, { ...recorded, meaning })) {
+        line.text = linkText(recorded.id, start, end, { ...entry, meaning });
         changes.changed.push(`${start} ${operator} ${end}`);
       }
       links[key] = { id: recorded.id, ...entry };
@@ -447,11 +473,16 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
     } else if (!(reading && isNested(start, end))) {
       // Not to what it still stands on; that comes when it moves.
       const id = freeId(`link-${start}-${end}`);
-      page.addLink({ kind: "link", text: linkText(id, start, end, entry), from: start, to: end, id });
+      page.addLink({ kind: "link", text: linkText(id, start, end, { ...entry, meaning }), from: start, to: end, id });
       links[key] = { id, ...entry };
       if (existing) changes.added.push(`${start} ${operator} ${end}`);
     }
   }
+
+  // A route is made of places, so it is no good once an end has gone elsewhere.
+  for (const line of page.lines)
+    if (line.kind === "link" && (movedIds.has(line.from) || movedIds.has(line.to ?? "")))
+      line.text = unrouted(line.text);
 
   // An update that changes nothing leaves the file as it was, down to its last blank line.
   const source = page.toString();

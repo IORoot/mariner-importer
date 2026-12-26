@@ -246,6 +246,12 @@ One link, between two node keys. Its own `key` is the two in order of the alphab
 
 The kinds of link that an import draws. [Links and their direction](/learn/what-is-drawn#links) says what each one means.
 
+### `LinkMeaning` {#LinkMeaning}
+
+<<< @/examples/out/signature-LinkMeaning.ts
+
+What a link says, where that changes how it is drawn. [Links](/learn/what-is-drawn#links) from or to a [part](/importers/azure#drawn) are coloured, and in a new Azure diagram a machine's parts [share a line](/importers/azure#arranged).
+
 ### `ImportType` {#ImportType}
 
 <<< @/examples/out/signature-ImportType.ts

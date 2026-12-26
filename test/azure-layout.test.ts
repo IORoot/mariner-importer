@@ -182,6 +182,93 @@ test("parts of other things stand by them, and fittings that belong to nothing a
   expect(overlaps((await read(all.source)).map)).toEqual([]);
 });
 
+type Path = MarinerMap["links"][number]["path"];
+/** Where a route turns on the ground, with its ends: not where it only climbs off a Platform and goes on. */
+const corners = (path: Path) =>
+  path
+    .map(({ x, y }) => [x, y] as const)
+    .filter(([x, y], i, all) => i === 0 || x !== all[i - 1]![0] || y !== all[i - 1]![1])
+    .filter(([x, y], i, all) => {
+      const [before, after] = [all[i - 1], all[i + 1]];
+      return !before || !after || !((before[0] === x && after[0] === x) || (before[1] === y && after[1] === y));
+    });
+/** Whether any stretch of a route runs over a thing that isn't one of its ends, or a Platform. */
+const runsOver = ({ nodes, links }: MarinerMap) =>
+  links.flatMap(({ from, to, path }) =>
+    corners(path).flatMap(([x, y], i, all) => {
+      if (!i) return [];
+      const [a, b] = all[i - 1]!;
+      return nodes
+        .filter(
+          (node) =>
+            node.id !== from &&
+            node.id !== to &&
+            !/^azure-(subscription|resource-group|vnet|subnet)$/.test(node.type) &&
+            Math.min(a, x) < node.position.x + node.size.width &&
+            Math.max(a, x) > node.position.x &&
+            Math.min(b, y) < node.position.y + node.size.depth &&
+            Math.max(b, y) > node.position.y,
+        )
+        .map((node) => `${from} to ${to} over ${node.id}`);
+    }),
+  );
+
+test("a VM's parts fork from one trunk below its row, in one colour", async () => {
+  const { map, get } = await read((await azure(estate())).source);
+  const parts = new Set<string>();
+  const trunks = new Set<number>();
+  const colours = new Set<string | undefined>();
+  for (const name of ["vm-a", "vm-b", "vm-c"]) {
+    const vm = get(name);
+    const links = ["nic", "ip", "os", "data", "ext"].map((part) => {
+      const { id } = get(`${name}-${part}`);
+      parts.add(id);
+      return map.links.find((link) => [link.from, link.to].includes(vm.id) && [link.from, link.to].includes(id))!;
+    });
+    // Each route read from the VM's end.
+    const routes = links.map((link) => (link.from === vm.id ? corners(link.path) : corners(link.path).reverse()));
+    // Down from the same place to the same depth, along it, and up to the part.
+    const [start, turn] = routes[0]!;
+    for (const route of routes) {
+      expect(route.slice(0, 2)).toEqual([start, turn]);
+      expect(route).toHaveLength(4);
+      expect(route[2]![1]).toBe(turn![1]);
+    }
+    expect(turn![1]).toBeGreaterThan(vm.position.y + vm.size.depth);
+    trunks.add(turn![1]);
+    for (const link of links) colours.add(link.color);
+  }
+  expect(trunks.size).toBe(3);
+  expect(colours.size).toBe(1);
+  expect([...colours][0]).toBeDefined();
+  expect(map.links.filter(({ from, to }) => parts.has(from!) && parts.has(to!))).toEqual([]);
+  expect(runsOver(map)).toEqual([]);
+});
+
+test("an update leaves new Links to Mariner, in their colour", async () => {
+  const made = await azure(estate());
+  const updated = await azure(estate(["vm-0", "vm-a", "vm-b", "vm-c"]), made);
+  const { map, get } = await read(updated.source);
+  const added = map.links.filter((link) => link.from === get("vm-0").id);
+  expect(added).toHaveLength(5);
+  for (const link of added) {
+    expect(link.via).toBeUndefined();
+    expect(link.color).toBe(map.links.find((one) => one.from === get("vm-a").id)!.color);
+  }
+  const kept = (source: string) => source.split("\n").filter((line) => line.includes("via:"));
+  expect(kept(updated.source)).toEqual(kept(made.source));
+});
+
+test("a route is dropped when a change of grouping moves an end of it", async () => {
+  const made = await azure(estate());
+  expect(made.source).toContain("via:");
+  const updated = await azure(estate(), made, { groupBy: "resource-group" });
+  const { map, get } = await read(updated.source);
+  const moved = map.links.filter((link) => link.from === get("vm-a").id);
+  expect(moved).not.toEqual([]);
+  for (const link of moved) expect([link.via, link.fromSide]).toEqual([undefined, undefined]);
+});
+
 test("everything else is in a row for each type, the types in order, below the rest", async () => {
   const { get } = await read((await azure(estate())).source);
   const rows = [["app"], ["kv-1", "kv-2"], ["spare-disk"], ["st-1", "st-2", "st-3"]];

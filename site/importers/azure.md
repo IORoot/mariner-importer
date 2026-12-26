@@ -211,12 +211,13 @@ A new diagram is arranged by the importer:
 
 - In a network, subnets and what stands in them are stacked, virtual machines first.
 - Each virtual machine has a row: the machine, then, outside the network, its network interface, public IP, disks and extensions. The parts of other things are level with them too.
+- One line runs below the row, with a fork up to each part, instead of a link to each running side by side. It is made of one link to each part, and those links are blue. A link to a part that isn't level, or to the second owner of a shared one, is routed by Mariner.
 - A part in another resource group from its owner stays in its own group, as near as it can be.
 - In a resource group, security groups are stacked on the left of the networks.
 - Everything else stands in rows below, one row for each type, the types in the order of the alphabet.
 - Subscriptions stand side by side.
 
-The arrangement is made once. Anything that [an update](#again) adds is placed by Mariner.
+The arrangement is made once. Anything that [an update](#again) adds is placed by Mariner, and its links are routed by Mariner. The corners of the line stay where they are when you move one thing on it in Mariner: the forks stretch to follow a part, but the line doesn't follow the machine. They travel when both ends of a link are moved together, such as with their resource group. Dragging a stretch of the line moves only one of the links on it.
 
 ## Security group rules {#rules}
 
