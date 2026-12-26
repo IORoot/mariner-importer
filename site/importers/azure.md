@@ -229,6 +229,16 @@ The diagram shows which ports are open.
 
 Results made before rules were asked for draw none, and the summary says so. Write the commands again with `--commands` and [`--force`](/reference/command#force), and run them. Until then, an update keeps the rules already drawn.
 
+## Web application firewall rules {#waf}
+
+Each web application firewall policy of an Application Gateway is a platform joined to its gateway, or to each of them, with one link. It holds a rectangle for each custom rule, lowest priority number first, labelled such as `Block`, `20 block-bots`, and marked `(disabled)` if it is turned off. Its managed rule sets follow, such as `Managed rules`, `OWASP 3.2`. What a rule matches is left out of the diagram. [`--types waf`](/reference/command#types) asks only for these.
+
+::: warning
+The result file holds what each custom rule matches, which may be addresses, or a header value that you keep secret.
+:::
+
+A folder from before policies were asked for draws no rules for them, and the summary says so. Write the commands again with `--commands` and [`--force`](/reference/command#force), and run them.
+
 ## Links {#links}
 
 Things are joined by the ids that they hold in Azure. The ids of a part, or of a part of something such as a database on a server, count for what it belongs to, so a load balancer that lists a network interface is joined to that virtual machine.

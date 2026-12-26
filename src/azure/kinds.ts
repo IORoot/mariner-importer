@@ -176,6 +176,23 @@ export const KINDS: readonly AzureKind[] = [
     ],
     WIRED,
   ),
+  // A rule's match values come with it, as a query can't easily leave them behind. They aren't drawn.
+  kind(
+    "waf-policies",
+    "waf",
+    "network/applicationgatewaywebapplicationfirewallpolicies",
+    [
+      "Reads your web application firewall policies: their rules, what each matches, and gateways.",
+      "Used to draw each one with its rules, joined to its gateway. Skip it and rules are missing.",
+    ],
+    [
+      "customRules = properties.customRules",
+      "managedRuleSets = properties.managedRules.managedRuleSets",
+      "gateways = properties.applicationGateways",
+      "listeners = properties.httpListeners",
+      "pathRules = properties.pathBasedRules",
+    ],
+  ),
   kind(
     "private-endpoints",
     "private-endpoint",

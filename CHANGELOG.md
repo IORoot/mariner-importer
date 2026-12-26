@@ -15,6 +15,7 @@ Built with Mariner.js 0.5.4.
 - Draws part of an Azure folder, with `--types`, `--resource-group` and `--subscription` or by unticking from a list, and draws a fitting chosen by name.
 - Arranges a new Azure diagram to be read across: each virtual machine in a row with its network interface, public IP, disks and extensions, other parts beside what they belong to, and a row for each type of everything else.
 - Lists each Azure network security group's rules on it, with allow or deny, ports, direction, priority and name. The diagram then shows open ports; write the commands again to get the rules.
+- Draws each Azure web application firewall policy with its custom rules and managed rule sets, joined to its Application Gateway, and takes `waf` in `--types`.
 - Draws the links from a virtual machine to its parts in a new Azure diagram as one blue line below its row, with a fork to each.
 - Groups an Azure diagram by resource group instead of by network, with `--group-by resource-group`, and moves what is there when you change it.
 

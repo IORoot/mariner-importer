@@ -164,7 +164,7 @@ const ARM_OBJECTS: Readonly<Record<string, string>> = {
   bastion: "network/bastionhosts",
   "nat-gateway": "network/natgateways",
   "private-endpoint": "network/privateendpoints",
-  firewall: "network/azurefirewalls",
+  firewall: "network/azurefirewalls network/applicationgatewaywebapplicationfirewallpolicies",
   nsg: "network/networksecuritygroups",
   "key-vault": "keyvault/vaults keyvault/managedhsms",
   "api-management": "apimanagement/service",
@@ -193,7 +193,7 @@ export const ARM_TYPES: ReadonlyMap<string, string> = new Map([
 
 /** Fittings among Azure's own names. So is any part of something: a type with a third name. */
 const ARM_PLUMBING =
-  /^microsoft\.(network\/(networkinterfaces|publicipaddresses|publicipprefixes|routetables|ipgroups|firewallpolicies|applicationgatewaywebapplicationfirewallpolicies|networkwatchers|ddosprotectionplans|privatelinkservices)|managedidentity\/userassignedidentities|web\/(serverfarms|certificates|connections)|compute\/(availabilitysets|proximityplacementgroups|diskencryptionsets|snapshots|images|galleries|sshpublickeys|restorepointcollections|capacityreservationgroups|hostgroups)|insights\/(?!components$).*|alertsmanagement\/.*|operationsmanagement\/solutions|portal\/dashboards|devtestlab\/schedules|databricks\/accessconnectors|maintenance\/.*|automation\/.*)$/;
+  /^microsoft\.(network\/(networkinterfaces|publicipaddresses|publicipprefixes|routetables|ipgroups|firewallpolicies|networkwatchers|ddosprotectionplans|privatelinkservices)|managedidentity\/userassignedidentities|web\/(serverfarms|certificates|connections)|compute\/(availabilitysets|proximityplacementgroups|diskencryptionsets|snapshots|images|galleries|sshpublickeys|restorepointcollections|capacityreservationgroups|hostgroups)|insights\/(?!components$).*|alertsmanagement\/.*|operationsmanagement\/solutions|portal\/dashboards|devtestlab\/schedules|databricks\/accessconnectors|maintenance\/.*|automation\/.*)$/;
 
 /** Products Mariner has no type for, where Azure's name runs the words together. */
 const ARM_PRODUCTS: Readonly<Record<string, string>> = {
