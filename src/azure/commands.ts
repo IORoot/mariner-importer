@@ -3,7 +3,7 @@
  * start a program or open a connection.
  */
 import { ImportError } from "../infrastructure.ts";
-import { type AzureKind, IDS, KINDS } from "./kinds.ts";
+import { type AzureKind, IDENTITY, IDS, KINDS } from "./kinds.ts";
 
 export interface AzureCommandOptions {
   /** Short names such as `vm`, or Azure's such as `microsoft.compute/virtualmachines`. Everything, if empty. */
@@ -26,6 +26,8 @@ interface Command {
   readonly command: string;
   /** What `plan.json` says this file was asked for. */
   readonly asked: Readonly<Record<string, unknown>>;
+  /** The same question, from where `token` says the last answer stopped. */
+  readonly page?: (token: string, into: string) => string;
 }
 
 /** One word to the shell, whatever is in it. */
@@ -33,15 +35,15 @@ const shellWord = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
 const kqlList = (values: readonly string[]) => values.map((value) => `"${value}"`).join(", ");
 
-const graph = (lines: readonly string[], subscriptions: readonly string[], file: string): string =>
+const graph = (lines: readonly string[], subscriptions: readonly string[], file: string, token?: string): string =>
   [
     "az graph query --graph-query '",
     ...lines.map((line, at) => `  ${at ? "| " : ""}${line}`),
-    `'${subscriptions.length ? ` --subscriptions ${subscriptions.map(shellWord).join(" ")}` : ""} --first 1000 --output json > ${file}`,
+    `'${subscriptions.length ? ` --subscriptions ${subscriptions.map(shellWord).join(" ")}` : ""} --first 1000${token ? ` --skip-token ${shellWord(token)}` : ""} --output json > ${file}`,
   ].join("\n");
 
 /** The chosen kinds, each with the types asked of it, and the chosen types that are no kind's. */
-const choose = (types: readonly string[]) => {
+export const choose = (types: readonly string[]) => {
   const chosen = new Map<AzureKind, Set<string>>();
   const others = new Set<string>();
   const take = (kind: AzureKind, wanted: readonly string[]) =>
@@ -81,6 +83,22 @@ const neededBy = (chosen: ReadonlyMap<AzureKind, unknown>) => {
   return needed;
 };
 
+const holdsIdentity = (kind: AzureKind) => IDENTITY.every((field) => kind.fields.includes(field));
+
+/** What is also asked for from the other resource groups, to place what was chosen. Each with its comment. */
+const ELSEWHERE: readonly (readonly [file: string, reads: string, use: string])[] = [
+  [
+    "virtual-networks",
+    "Reads the virtual networks in your other resource groups: their subnets and peerings.",
+    "Only to place what you chose. Skip it and things in those networks stand in their groups.",
+  ],
+  [
+    "network-interfaces",
+    "Reads the network interfaces in your other resource groups: their subnet and VM.",
+    "Only to place what you chose. Skip it and VMs that use them stand in their resource groups.",
+  ],
+];
+
 const commandsFor = ({ types = [], resourceGroups = [], subscriptions = [] }: AzureCommandOptions): Command[] => {
   for (const id of subscriptions)
     if (!GUID.test(id))
@@ -112,13 +130,11 @@ const commandsFor = ({ types = [], resourceGroups = [], subscriptions = [] }: Az
     comment: Command["comment"],
     lines: readonly string[],
     asked: Command["asked"],
+    narrowedTo: readonly string[] = ids,
   ): void => {
-    commands.push({
-      file: `${file}.json`,
-      comment,
-      command: graph([...lines, "order by id asc"], ids, `${file}.json`),
-      asked,
-    });
+    const page = (token: string | undefined, into: string) =>
+      graph([...lines, "order by id asc"], narrowedTo, into, token);
+    commands.push({ file: `${file}.json`, comment, command: page(undefined, `${file}.json`), asked, page });
   };
 
   query(
@@ -140,9 +156,10 @@ const commandsFor = ({ types = [], resourceGroups = [], subscriptions = [] }: Az
     const wanted = chosen.get(kind);
     if (!wanted && !needed.has(kind.file)) continue;
     const asked = [...(wanted ?? kind.types)];
+    const reads = holdsIdentity(kind) ? `${kind.reads} And their identities' ids.` : kind.reads;
     query(
       kind.file,
-      wanted ? [kind.reads, kind.use] : [kind.reads, `Only to place or join what you chose. ${kind.use}`],
+      wanted ? [reads, kind.use] : [reads, `Only to place or join what you chose. ${kind.use}`],
       [
         "resources",
         `where type in~ (${kqlList(asked)})`,
@@ -154,26 +171,43 @@ const commandsFor = ({ types = [], resourceGroups = [], subscriptions = [] }: Az
         types: asked,
         ...(resourceGroups.length && { resourceGroups }),
         ...(!wanted && { neededOnly: true }),
+        // Picking a type by name can change what is drawn of it.
+        ...(wanted && types.length && { named: true }),
       },
     );
   }
 
-  // A network is often in a resource group of its own.
-  const networks = KINDS.find((kind) => kind.file === "virtual-networks")!;
-  if (resourceGroups.length && needed.has(networks.file))
+  // A network is often in a resource group of its own, and so may an interface be.
+  for (const [file, ...comment] of ELSEWHERE) {
+    const kind = KINDS.find((one) => one.file === file)!;
+    if (resourceGroups.length && needed.has(file))
+      query(
+        `${file}-elsewhere`,
+        comment,
+        [
+          "resources",
+          `where type in~ (${kqlList(kind.types)})`,
+          `where resourceGroup !in~ (${kqlList(resourceGroups)})`,
+          `project ${[COMMON, ...kind.fields].join(", ")}`,
+        ],
+        { kind: file, types: kind.types, notResourceGroups: resourceGroups, neededOnly: true },
+      );
+  }
+
+  // Not narrowed to the resource groups: an address may be in another one than its VM.
+  if ([...chosen.keys()].some((kind) => kind.file === "network-security-groups"))
     query(
-      "virtual-networks-elsewhere",
+      "public-ip-addresses",
       [
-        "Reads the virtual networks in your other resource groups: their subnets and peerings.",
-        "Only to place what you chose. Skip it and things in those networks stand in their groups.",
+        "Reads the address of each public IP, and its id. Nothing else.",
+        "Used to join rules that name a VM's public address. Skip it and those links are missing.",
       ],
       [
         "resources",
-        `where type in~ (${kqlList(networks.types)})`,
-        `where resourceGroup !in~ (${kqlList(resourceGroups)})`,
-        `project ${[COMMON, ...networks.fields].join(", ")}`,
+        'where type =~ "microsoft.network/publicipaddresses"',
+        "project id, address = properties.ipAddress",
       ],
-      { kind: networks.file, types: networks.types, notResourceGroups: resourceGroups, neededOnly: true },
+      { kind: "public-ip-addresses" },
     );
 
   const known = KINDS.flatMap((kind) => kind.types);
@@ -182,24 +216,59 @@ const commandsFor = ({ types = [], resourceGroups = [], subscriptions = [] }: Az
       others.length ? "chosen-types" : "other-types",
       others.length
         ? [
-            "Reads the other types you chose: names, resource groups, and the ids of what each uses.",
+            "Reads the other types you chose: names, resource groups, identity ids, and what each uses.",
             "Used to draw them as plain shapes. Skip it and they don't appear.",
           ]
         : [
-            "Reads everything else: names, types, resource groups, and the ids of what each uses.",
+            "Reads everything else: names, types, resource groups, identity ids, and what each uses.",
             "Used to draw them as plain shapes. Skip it and types with no command above don't appear.",
           ],
       [
         "resources",
         others.length ? `where type in~ (${kqlList(others)})` : `where type !in~ (${kqlList(known)})`,
         ...inGroups,
-        `project ${COMMON}, ${IDS}`,
+        `project ${COMMON}, ${[IDS, ...IDENTITY].join(", ")}`,
       ],
       {
         kind: "other",
         ...(others.length ? { types: others } : { exceptTypes: known }),
         ...(resourceGroups.length && { resourceGroups }),
       },
+    );
+  }
+
+  // Of no use unless something that can hold an identity is read.
+  if (others.length || [...chosen.keys()].some(holdsIdentity)) {
+    const only = types.length ? "Only to join what you chose. " : "";
+    query(
+      "role-assignments",
+      [
+        "Reads which roles your apps and services have, and over what. Never those of people or groups.",
+        `${only}Used to show what each may use, with --all-links. Skip it and those links are missing.`,
+      ],
+      [
+        "authorizationresources",
+        'where type =~ "microsoft.authorization/roleassignments"',
+        'where tostring(properties.principalType) =~ "ServicePrincipal"',
+        ...inGroups,
+        "project id, principalId = properties.principalId, roleDefinitionId = properties.roleDefinitionId, scope = properties.scope",
+      ],
+      { kind: "role-assignments", ...(resourceGroups.length && { resourceGroups }) },
+    );
+    // Built-in roles belong to no subscription, so this one isn't narrowed to any.
+    query(
+      "role-names",
+      [
+        "Reads the names of the roles there are, built in and your own.",
+        `${only}Used to label those links with the role. Skip it and they have no role's name.`,
+      ],
+      [
+        "authorizationresources",
+        'where type =~ "microsoft.authorization/roledefinitions"',
+        "project id, roleName = properties.roleName",
+      ],
+      { kind: "role-names" },
+      [],
     );
   }
   return commands;
@@ -213,19 +282,19 @@ export const RESULT_FILES: readonly string[] = [
   "subscriptions",
   "resource-groups",
   ...KINDS.map((kind) => kind.file),
-  "virtual-networks-elsewhere",
+  ...ELSEWHERE.map(([file]) => `${file}-elsewhere`),
+  "public-ip-addresses",
   "chosen-types",
   "other-types",
+  "role-assignments",
+  "role-names",
 ].map((name) => `${name}.json`);
 
-/** The script to read and run, the plan of what it asks for, and the files it will write. */
-export const azureCommands = (
-  options: AzureCommandOptions = {},
-): { readonly script: string; readonly plan: string; readonly files: readonly string[] } => {
-  const commands = commandsFor(options);
-  const step = (first: string, second: string, command: string) => `# ${first}\n# ${second}\n${command}`;
-  const script = [
-    `#!/bin/sh\n${SCRIPT_MARK} Read it before you run it: every az command in it only reads.\n# It needs the resource-graph extension: az extension add --name resource-graph`,
+const step = (first: string, second: string, command: string) => `# ${first}\n# ${second}\n${command}`;
+
+const scriptOf = (steps: readonly string[]) =>
+  `${[
+    `#!/bin/sh\n${SCRIPT_MARK} Read it before you run it: every az command in it only reads.\n# It needs the resource-graph extension: az extension add --name resource-graph\n# That installs it on this computer only, and changes nothing in Azure.`,
     step(
       "Goes to the folder this script is in.",
       "So that every result is saved beside it.",
@@ -236,14 +305,73 @@ export const azureCommands = (
       "Without this, a missing one may be added to your machine unasked.",
       "export AZURE_EXTENSION_USE_DYNAMIC_INSTALL=no",
     ),
-    ...commands.map(({ comment: [reads, use], command }) => step(reads, use, command)),
-  ].join("\n\n");
+    ...steps,
+  ].join("\n\n")}\n`;
+
+/** A page of results still to be fetched: the file it follows on from, the token from there, and its own file. */
+export interface NextPage {
+  readonly first: string;
+  readonly after: string;
+  readonly number: number;
+  readonly token: string;
+  readonly into: string;
+}
+
+/**
+ * A skip token comes from a file, and ends up in a script that the user runs. Azure's are base64: nothing else is
+ * let through, so none can end its quotes, be read by az as an option, or name a file for az to load (`@`).
+ */
+export const isSkipToken = (token: unknown): token is string =>
+  typeof token === "string" && /^[A-Za-z0-9+/=_][A-Za-z0-9+/=_-]{0,16383}$/.test(token);
+
+/**
+ * Where a further page is saved. The name is different for each writing of the commands and each token, so that a
+ * page left from before is never taken for one of these results, nor written over. FNV-1a.
+ */
+export const pageFile = (first: string, number: number, written: string, token: string): string => {
+  let hash = 0x811c9dc5;
+  for (const char of `${written} ${token}`) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193);
+  return first.replace(/json$/, `${number}-${(hash >>> 0).toString(16).padStart(8, "0")}.json`);
+};
+
+/** The script that fetches only these pages, for results asked for with `options`. */
+export const nextPageScript = (options: AzureCommandOptions, pages: readonly NextPage[]): string => {
+  const commands = commandsFor(options);
+  return scriptOf(
+    pages.map(({ first, after, number, token, into }) => {
+      const command = commands.find((one) => one.file === first);
+      if (!command?.page || !isSkipToken(token))
+        throw new ImportError(`plan.json doesn't fit ${first}. Write the commands again with --commands and --force.`);
+      return step(
+        `Page ${number}. ${command.comment[0]}`,
+        `The results didn't all fit in ${after}. Skip it and only --partial draws the folder.`,
+        command.page(token, into),
+      );
+    }),
+  );
+};
+
+/** The script to read and run, the plan of what it asks for, and the files it will write. */
+export const azureCommands = (
+  options: AzureCommandOptions = {},
+): {
+  readonly script: string;
+  readonly plan: string;
+  readonly files: readonly string[];
+} => {
+  const commands = commandsFor(options);
+  const script = scriptOf(commands.map(({ comment: [reads, use], command }) => step(reads, use, command)));
   const plan = {
     version: 1,
+    written: new Date().toISOString(),
+    ...(options.subscriptions?.length && { subscriptions: options.subscriptions }),
+    // A fitting named here is drawn.
+    ...(options.types?.length && { types: options.types }),
+    ...(options.resourceGroups?.length && { resourceGroups: options.resourceGroups }),
     results: commands.map(({ file, asked }) => ({ file, ...asked })),
   };
   return {
-    script: `${script}\n`,
+    script,
     plan: `${JSON.stringify(plan, null, 2)}\n`,
     files: commands.map(({ file }) => file),
   };

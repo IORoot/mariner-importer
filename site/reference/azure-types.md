@@ -1,6 +1,6 @@
 # Azure types
 
-Which Mariner type each Azure resource is drawn as. [What is drawn](/importers/terraform#drawn) says how the rest are treated.
+Which Mariner type each Azure resource is drawn as. [What is drawn](/importers/terraform#drawn) says how the rest are treated. [Live Azure](/importers/azure#drawn) is drawn with the same types, found by Azure's own names for them.
 
 ## Resources
 

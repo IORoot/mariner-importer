@@ -12,7 +12,7 @@ azure-subscription subscription "Azure subscription" {
       }
       azure-subnet subnet-all-workers "snet-workers" {
         azure-vm vm-worker-this "worker ×2"
-        rectangle network_interface-worker-this "worker ×2\nNetwork interface"
+        azure-network-interface network-interface-worker-this "worker ×2"
       }
     }
     azure-key-vault key-vault-shop "shop"
@@ -20,7 +20,7 @@ azure-subscription subscription "Azure subscription" {
     rectangle private_dns_zone_virtual_network_link-postgres "postgres\nPrivate DNS zone virtual network link"
     rectangle role_assignment-shop-reads-secrets "shop reads secrets\nRole assignment"
     rectangle search_service-products "srch-products\nSearch service"
-    rectangle service_plan-shop "plan-shop\nService plan"
+    azure-app-service-plan app-service-plan-shop "plan-shop"
     azure-storage-account storage-account-images "stshopimages"
   }
 }
@@ -28,9 +28,9 @@ azure-subscription subscription "Azure subscription" {
 app-service-shop --> postgresql-orders [id: link-app-service-shop-postgresql-orders]
 app-service-shop --> storage-account-images [id: link-app-service-shop-storage-account-images]
 app-service-shop --> search_service-products [id: link-app-service-shop-search_service-products]
-app-service-shop --- service_plan-shop [id: link-app-service-shop-service_plan-shop]
+app-service-shop --- app-service-plan-shop [id: link-app-service-shop-app-service-plan-shop]
 postgresql-orders --- dns-postgres [id: link-postgresql-orders-dns-postgres]
 dns-postgres --- vnet-shop [id: link-dns-postgres-vnet-shop]
 app-service-shop --> key-vault-shop : Key Vault Secrets User [id: link-app-service-shop-key-vault-shop]
 subnet_network_security_group_association-data --- nsg-data [id: link-subnet_network_security_group_association-data-nsg-data]
-vm-worker-this --- network_interface-worker-this [id: link-vm-worker-this-network_interface-worker-this]
+vm-worker-this --- network-interface-worker-this [id: link-vm-worker-this-network-interface-worker-this]

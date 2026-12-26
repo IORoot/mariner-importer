@@ -3,7 +3,7 @@ layout: home
 hero:
   name: Mariner importer
   text: Diagrams from the code you deploy
-  tagline: Point it at Terraform, Docker Compose or Kubernetes. Run it again when the code changes, and your own edits stay.
+  tagline: Point it at Terraform, Docker Compose, Kubernetes or what Azure says is running. Run it again when the code changes, and your own edits stay.
   image:
     light: /logo.svg
     dark: /logo-dark.svg
@@ -28,6 +28,9 @@ features:
   - title: Kubernetes
     details: Workloads in their namespaces, from manifests, Helm charts and Kustomize overlays.
     link: /importers/kubernetes
+  - title: Azure
+    details: What is running, from the results of read-only commands that you run.
+    link: /importers/azure
 ---
 
 <br>

@@ -1,0 +1,75 @@
+{
+  "count": 2,
+  "data": [
+    {
+      "id": "/subscriptions/aaaaaaaa-0000-0000-0000-000000000001/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-hub",
+      "name": "vnet-hub",
+      "type": "microsoft.network/virtualnetworks",
+      "kind": "",
+      "location": "uksouth",
+      "resourceGroup": "rg-network",
+      "subscriptionId": "aaaaaaaa-0000-0000-0000-000000000001",
+      "subnets": [
+        {
+          "id": "/subscriptions/aaaaaaaa-0000-0000-0000-000000000001/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-hub/subnets/AzureFirewallSubnet",
+          "name": "AzureFirewallSubnet",
+          "resourceGroup": "rg-network",
+          "properties": {
+            "addressPrefix": "10.0.0.0/24"
+          }
+        },
+        {
+          "id": "/subscriptions/aaaaaaaa-0000-0000-0000-000000000001/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-hub/subnets/GatewaySubnet",
+          "name": "GatewaySubnet",
+          "resourceGroup": "rg-network",
+          "properties": {
+            "addressPrefix": "10.0.0.0/24"
+          }
+        }
+      ],
+      "peerings": []
+    },
+    {
+      "id": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourceGroups/rg-spoke/providers/Microsoft.Network/virtualNetworks/vnet-shop",
+      "name": "vnet-shop",
+      "type": "microsoft.network/virtualnetworks",
+      "kind": "",
+      "location": "uksouth",
+      "resourceGroup": "rg-spoke",
+      "subscriptionId": "bbbbbbbb-0000-0000-0000-000000000002",
+      "subnets": [
+        {
+          "id": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourceGroups/rg-spoke/providers/Microsoft.Network/virtualNetworks/vnet-shop/subnets/web",
+          "name": "web",
+          "resourceGroup": "rg-spoke",
+          "properties": {
+            "addressPrefix": "10.0.0.0/24",
+            "networkSecurityGroup": {
+              "id": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourceGroups/rg-spoke/providers/Microsoft.Network/networkSecurityGroups/nsg-web",
+              "resourceGroup": "rg-spoke"
+            }
+          }
+        },
+        {
+          "id": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourceGroups/rg-spoke/providers/Microsoft.Network/virtualNetworks/vnet-shop/subnets/data",
+          "name": "data",
+          "resourceGroup": "rg-spoke",
+          "properties": {
+            "addressPrefix": "10.0.0.0/24"
+          }
+        },
+        {
+          "id": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourceGroups/rg-spoke/providers/Microsoft.Network/virtualNetworks/vnet-shop/subnets/apps",
+          "name": "apps",
+          "resourceGroup": "rg-spoke",
+          "properties": {
+            "addressPrefix": "10.0.0.0/24"
+          }
+        }
+      ],
+      "peerings": []
+    }
+  ],
+  "skip_token": null,
+  "total_records": 2
+}

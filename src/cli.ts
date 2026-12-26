@@ -3,34 +3,39 @@
 import { existsSync, realpathSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { RESULT_FILES, SCRIPT_MARK } from "./azure/commands.ts";
 import {
+  type AzureOptions,
   azureCommands,
   type Diagram,
   type Imported,
+  importAzure,
   importCompose,
   ImportError,
   importKubernetes,
   importTerraform,
   type ImportType,
+  MoreAzureResults,
   readRecord,
   writeRecord,
 } from "./index.ts";
 
-const HELP = `Usage: mariner-import <terraform|compose|kubernetes> <folder> [options]
+const HELP = `Usage: mariner-import <terraform|compose|kubernetes|azure> <folder> [options]
        mariner-import azure --commands <folder> [options]
 
-Reads a folder of infrastructure code and writes a Mariner diagram of it. Run it again to update the
-diagram: your own changes to it are kept. It never deploys anything, uses credentials or goes online.
+Reads a folder of infrastructure code, or of Azure results, and writes a Mariner diagram of it.
+Run it again to update the diagram: your own changes to it are kept. It never deploys anything,
+uses credentials or goes online.
 
   -o, --output <file>       The diagram to create or update; without it, the diagram is printed
-      --root <folder>       Import only this root, given from <folder>; repeatable
+      --root <folder>       Import only this root, given from <folder>; repeatable; not azure
       --all-links           Draw the links that are usually too many to read
       --all                 Draw the plumbing too, and all links
       --dry-run             Say what would change and write nothing
-      --force               Replace a diagram that has no import record
+      --force               Replace a diagram, losing your changes, or old Azure results
   -h, --help                Show this
 
 Terraform
@@ -46,11 +51,14 @@ Kubernetes manifests, Helm charts and Kustomize overlays
       --set <name=value>    One Helm value; repeatable
       --namespace <name>    Where whatever names no namespace goes
 
-Azure commands, for you to run: the importer never runs az. Each command only reads.
-      --commands <folder>       Write commands.sh there, and run nothing
+Azure: the importer never runs az. It writes commands that only read, for you to run, then draws the folder.
+--types and the two after it narrow the commands or the folder. At a terminal, a folder with none of them asks what to draw.
+      --commands <folder>       Write commands.sh and plan.json there, and run nothing
       --types <a,b>             Only these types, such as vm,nsg
       --resource-group <name>   Only this resource group; repeatable
-      --subscription <id>       Only this subscription; repeatable`;
+      --subscription <id>       Only this subscription; repeatable
+      --partial                 Draw a folder that hasn't all the results
+      --group-by <how>          What things stand in: network (the default) or resource-group`;
 
 /** The options that only some import types have. */
 const ONLY = {
@@ -65,7 +73,9 @@ const ONLY = {
   types: "azure",
   "resource-group": "azure",
   subscription: "azure",
-} as const satisfies Record<string, ImportType | "azure">;
+  partial: "azure",
+  "group-by": "azure",
+} as const satisfies Record<string, ImportType>;
 
 const list = (title: string, items: readonly string[], most = 12): string[] =>
   items.length
@@ -80,19 +90,29 @@ const counts = (map: ReadonlyMap<string, number>): string[] =>
   [...map].sort(([a, x], [b, y]) => y - x || a.localeCompare(b)).map(([name, number]) => `${name} ×${number}`);
 
 const summary = ({ record, changes, notes }: Imported, isUpdate: boolean): string => {
+  // What has gone from Azure may only be out of the user's reach, so every removal is named.
+  const mostRemoved = record.importType === "azure" ? Number.POSITIVE_INFINITY : undefined;
   const drawn = (all: Readonly<Record<string, { readonly deleted?: true }>>) =>
     Object.values(all).filter((one) => !one.deleted).length;
-  const { added, removed, changed, kept } = changes;
+  const { added, removed, changed, kept, unread } = changes;
   return [
     `${drawn(record.nodes)} nodes and ${drawn(record.links)} links.`,
     ...(isUpdate && !added.length && !removed.length && !changed.length ? ["Nothing has changed."] : []),
     ...list("Added", added),
-    ...list("Removed", removed),
+    // Only Azure's diagrams are arranged, and only when new.
+    ...(isUpdate && added.length && record.importType === "azure"
+      ? [
+          "What was added isn't arranged with the rest. --force redraws the diagram, and loses what you changed by hand.",
+        ]
+      : []),
+    ...list("Removed", removed, mostRemoved),
     ...list("Changed", changed),
     ...list("Still left out, as you deleted them", kept),
+    ...(unread.length ? [`${unread.length} kept as they were, as they weren't read.`] : []),
     ...list("Drawn as plain shapes, as Mariner has no type for them", counts(notes.plain)),
     ...list("Not drawn", counts(notes.leftOut)),
     ...list("Warnings", notes.warnings, 30),
+    ...(notes.footnote ? [notes.footnote] : []),
   ].join("\n");
 };
 
@@ -102,13 +122,28 @@ const save = async (path: string, text: string) => {
   await rename(`${path}.tmp`, path);
 };
 
+const isTheirScript = async (path: string) => existsSync(path) && !(await readFile(path, "utf8")).includes(SCRIPT_MARK);
+
+/** Puts the commands for the rest where the first ones were. The results are left as they are. */
+const askForRest = async (folder: string, error: MoreAzureResults, isDryRun: boolean): Promise<never> => {
+  const script = join(folder, "commands.sh");
+  if (isDryRun)
+    throw new ImportError(`${error.message} Without --dry-run, ${script} is rewritten with the commands for the rest.`);
+  if (await isTheirScript(script))
+    throw new ImportError(`${error.message} ${script} is one the importer didn't write, so it was left. Move it away.`);
+  await save(script, error.script);
+  throw new ImportError(
+    `${error.message} ${script} now has only the commands for the rest. Run sh ${script} where az is logged in, then import the folder again. Or draw what there is with --partial.`,
+  );
+};
+
 /** Writes the script and its plan, unless that would mix them with results that are there already. */
 const writeCommands = async (folder: string, commands: ReturnType<typeof azureCommands>, force: boolean) => {
   const script = join(folder, "commands.sh");
   const there = existsSync(folder) ? await readdir(folder) : [];
   if (!force) {
     const results = there.filter((name) => RESULT_FILES.includes(name));
-    const isTheirs = there.includes("commands.sh") && !(await readFile(script, "utf8")).includes(SCRIPT_MARK);
+    const isTheirs = await isTheirScript(script);
     if (results.length || isTheirs)
       throw new ImportError(
         `${folder} already holds ${(results.length ? results : ["commands.sh"]).join(", ")}. Give another folder, or --force to replace them.`,
@@ -121,7 +156,49 @@ const writeCommands = async (folder: string, commands: ReturnType<typeof azureCo
   await save(script, commands.script);
 };
 
-export const run = async (args: readonly string[]): Promise<number> => {
+/** Where the person is, if there is one. */
+export interface Terminal {
+  readonly input: NodeJS.ReadableStream;
+  readonly output: NodeJS.WritableStream;
+}
+
+/** Lists what there is, all ticked, and gives back what was unticked. */
+const picker =
+  ({ input, output }: Terminal): NonNullable<AzureOptions["pick"]> =>
+  async (choices) => {
+    const unticked = new Set<number>();
+    const lines = createInterface({ input, output });
+    // Ctrl-C leaves the list, as Ctrl-D does.
+    lines.on("SIGINT", () => lines.close());
+    const typed = lines[Symbol.asyncIterator]();
+    try {
+      for (;;) {
+        const listed = choices.map(({ of, name, count }, at) => {
+          const title = of === choices[at - 1]?.of ? "" : of === "type" ? "Types\n" : "Resource groups\n";
+          return `${title}  ${at + 1} [${unticked.has(at) ? " " : "x"}] ${name} (${count})`;
+        });
+        output.write(`${listed.join("\n")}\n`);
+        // Written rather than prompted: input that has ended closes `lines` with answers still to be read.
+        output.write("Numbers to untick or tick, or Enter to draw: ");
+        const { done, value } = await typed.next();
+        if (done) throw new ImportError("The list was left, so nothing was drawn.");
+        if (!value.trim()) return choices.filter((_, at) => unticked.has(at));
+        for (const word of value.split(/[\s,]+/)) {
+          const at = Number(word) - 1;
+          if (choices[at] && !unticked.delete(at)) unticked.add(at);
+        }
+      }
+    } finally {
+      lines.close();
+    }
+  };
+
+export const run = async (
+  args: readonly string[],
+  terminal: Terminal | undefined = process.stdin.isTTY && process.stderr.isTTY
+    ? { input: process.stdin, output: process.stderr }
+    : undefined,
+): Promise<number> => {
   const { values, positionals } = parseArgs({
     args: [...args],
     allowPositionals: true,
@@ -139,6 +216,8 @@ export const run = async (args: readonly string[]): Promise<number> => {
       types: { type: "string", multiple: true },
       "resource-group": { type: "string", multiple: true },
       subscription: { type: "string", multiple: true },
+      partial: { type: "boolean" },
+      "group-by": { type: "string" },
       all: { type: "boolean" },
       "all-links": { type: "boolean" },
       "dry-run": { type: "boolean" },
@@ -156,22 +235,25 @@ export const run = async (args: readonly string[]): Promise<number> => {
     return 2;
   }
   if (kind !== "terraform" && kind !== "compose" && kind !== "kubernetes" && kind !== "azure")
-    throw new ImportError(`"${kind}" can't be imported. "terraform", "compose" and "kubernetes" can.`);
+    throw new ImportError(`"${kind}" can't be imported. "terraform", "compose", "kubernetes" and "azure" can.`);
   for (const [option, only] of Object.entries(ONLY))
     if (values[option as keyof typeof ONLY] !== undefined && only !== kind)
       throw new ImportError(`--${option} is only for ${only}.`);
 
-  if (kind === "azure") {
-    if (folder !== undefined)
-      throw new ImportError("Drawing a folder of Azure results isn't built yet. --commands <folder> is.");
-    if (values.commands === undefined) throw new ImportError("azure needs --commands <folder>.");
-    for (const option of ["output", "root", "all", "all-links"] as const)
+  const groupBy = values["group-by"];
+  if (groupBy !== undefined && groupBy !== "network" && groupBy !== "resource-group")
+    throw new ImportError(`--group-by takes network or resource-group, not "${groupBy}".`);
+
+  const narrowing = {
+    types: (values.types ?? []).flatMap((one) => one.split(",")).filter(Boolean),
+    resourceGroups: values["resource-group"] ?? [],
+    subscriptions: values.subscription ?? [],
+  };
+  if (kind === "azure" && values.commands !== undefined) {
+    if (folder !== undefined) throw new ImportError("Give azure a folder of results or --commands, not both.");
+    for (const option of ["output", "root", "all", "all-links", "partial", "group-by"] as const)
       if (values[option] !== undefined) throw new ImportError(`--${option} doesn't apply to --commands.`);
-    const commands = azureCommands({
-      types: (values.types ?? []).flatMap((one) => one.split(",")).filter(Boolean),
-      resourceGroups: values["resource-group"] ?? [],
-      subscriptions: values.subscription ?? [],
-    });
+    const commands = azureCommands(narrowing);
     if (values["dry-run"]) {
       console.log(commands.script.trimEnd());
       console.error("Nothing was written.");
@@ -183,7 +265,11 @@ export const run = async (args: readonly string[]): Promise<number> => {
     );
     return 0;
   }
-  // Only azure does without one.
+  if (kind === "azure") {
+    if (folder === undefined) throw new ImportError("azure needs a folder of results, or --commands <folder>.");
+    if (values.root) throw new ImportError("--root doesn't apply to azure.");
+  }
+  // Only --commands does without one.
   if (folder === undefined) return 2;
 
   const { output } = values;
@@ -210,32 +296,47 @@ export const run = async (args: readonly string[]): Promise<number> => {
     all: values.all ?? false,
   };
   const imported =
-    kind === "terraform"
-      ? await importTerraform(
+    kind === "azure"
+      ? await importAzure(
           folder,
-          { ...common, ...(values["var-file"] && { varFiles: values["var-file"] }), vars: Object.fromEntries(vars) },
+          {
+            ...common,
+            ...narrowing,
+            ...(groupBy && { groupBy }),
+            partial: values.partial ?? false,
+            ...(terminal && { pick: picker(terminal) }),
+          },
           existing,
-        )
-      : kind === "compose"
-        ? await importCompose(
+        ).catch((error: unknown) => {
+          if (error instanceof MoreAzureResults) return askForRest(folder, error, values["dry-run"] ?? false);
+          throw error;
+        })
+      : kind === "terraform"
+        ? await importTerraform(
             folder,
-            {
-              ...common,
-              ...(values.file && { files: values.file }),
-              ...(values.profile && { profiles: values.profile }),
-            },
+            { ...common, ...(values["var-file"] && { varFiles: values["var-file"] }), vars: Object.fromEntries(vars) },
             existing,
           )
-        : await importKubernetes(
-            folder,
-            {
-              ...common,
-              ...(values.values && { valueFiles: values.values }),
-              ...(values.set && { set: values.set }),
-              ...(values.namespace && { namespace: values.namespace }),
-            },
-            existing,
-          );
+        : kind === "compose"
+          ? await importCompose(
+              folder,
+              {
+                ...common,
+                ...(values.file && { files: values.file }),
+                ...(values.profile && { profiles: values.profile }),
+              },
+              existing,
+            )
+          : await importKubernetes(
+              folder,
+              {
+                ...common,
+                ...(values.values && { valueFiles: values.values }),
+                ...(values.set && { set: values.set }),
+                ...(values.namespace && { namespace: values.namespace }),
+              },
+              existing,
+            );
   console.error(summary(imported, Boolean(existing)));
   if (values["dry-run"]) {
     console.error("Nothing was written.");

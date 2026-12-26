@@ -6,7 +6,23 @@ Built with Mariner.js 0.6.0.
 
 ### New features
 
-- Writes read-only `az` commands for you to run against Azure, with `azure --commands`. The importer never runs `az`. Drawing their results comes next.
+- Draws Azure public IPs, network interfaces, route tables, availability sets, App Service plans, MySQL flexible servers, Recovery Services vaults, query packs and security group rules as Mariner's own objects, and each network security group as a platform.
+- Fetches Azure results that come in several pages: `commands.sh` is rewritten with the commands for the rest until everything is read, and `--partial` draws what there is.
+- Writes read-only `az` commands for you to run against Azure, with `azure --commands`. The importer never runs `az`.
+- Draws the results of those commands with `azure <folder>`: subscriptions, resource groups, networks and subnets, with each thing where it stands.
+- Joins what is drawn from Azure with links, such as peerings, back ends, private endpoints and disks, and ends each summary with what the commands can't show.
+- Updates an Azure diagram, keeping your changes. Only what has really gone from Azure is removed, not what wasn't read, and nothing already there moves.
+- Shows which Azure apps and virtual machines may use which services, from their role assignments, with `--all-links`.
+- Draws part of an Azure folder, with `--types`, `--resource-group` and `--subscription` or by unticking from a list, and draws a fitting chosen by name.
+- Arranges a new Azure diagram to be read across: each virtual machine in a row with its network interface, public IP, disks and extensions, other parts beside what they belong to, and a row for each type of everything else.
+- Lists each Azure network security group's rules on it, with allow or deny, ports, direction, priority and name. The diagram then shows open ports; write the commands again to get the rules.
+- Joins an Azure security group rule to each virtual machine it names by its private address, with a green arrow to allow or a red one to deny, and stands it in that machine's row.
+- Joins a security group rule that names an Azure virtual machine's public address too; write the commands again to get the addresses.
+- Draws a grey line from each Azure network security group to the virtual machines it guards, without `--all-links`, and stands the group on the left of the networks.
+- Draws each Azure web application firewall policy with its custom rules and managed rule sets, joined to its Application Gateway, and takes `waf` in `--types`.
+- Draws the links from a virtual machine to its parts in a new Azure diagram as one blue line below its row, with a fork to each.
+- Joins an Azure Application Gateway to the Key Vault that holds its certificates, with a purple arrow. Only the vault's name is asked for; write the commands again to get it.
+- Groups an Azure diagram by resource group instead of by network, with `--group-by resource-group`, and moves what is there when you change it.
 
 ### Bug fixes
 

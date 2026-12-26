@@ -1,0 +1,48 @@
+{
+  "count": 1,
+  "data": [
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-network/providers/Microsoft.Network/networkSecurityGroups/nsg-web",
+      "name": "nsg-web",
+      "type": "microsoft.network/networksecuritygroups",
+      "kind": "",
+      "location": "uksouth",
+      "resourceGroup": "rg-network",
+      "subscriptionId": "00000000-0000-0000-0000-000000000001",
+      "subnets": [
+        {
+          "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-shop/subnets/web"
+        }
+      ],
+      "networkInterfaces": null,
+      "rules": [
+        {
+          "name": "allow-https",
+          "properties": {
+            "priority": 100,
+            "access": "Allow",
+            "direction": "Inbound",
+            "protocol": "Tcp",
+            "sourceAddressPrefix": "Internet",
+            "destinationAddressPrefix": "*",
+            "destinationPortRange": "443"
+          }
+        },
+        {
+          "name": "deny-ssh",
+          "properties": {
+            "priority": 4000,
+            "access": "Deny",
+            "direction": "Inbound",
+            "protocol": "Tcp",
+            "sourceAddressPrefix": "Internet",
+            "destinationAddressPrefix": "*",
+            "destinationPortRange": "22"
+          }
+        }
+      ]
+    }
+  ],
+  "skip_token": null,
+  "total_records": 1
+}

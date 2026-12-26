@@ -1,0 +1,26 @@
+{
+  "count": 1,
+  "data": [
+    {
+      "id": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourceGroups/rg-shop/providers/Microsoft.Compute/virtualMachines/vm-web",
+      "name": "vm-web",
+      "type": "microsoft.compute/virtualmachines",
+      "kind": "",
+      "location": "uksouth",
+      "resourceGroup": "rg-shop",
+      "subscriptionId": "bbbbbbbb-0000-0000-0000-000000000002",
+      "networkInterfaces": [
+        {
+          "id": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourcegroups/rg-shop/providers/microsoft.network/networkinterfaces/nic-web",
+          "properties": {
+            "primary": true
+          }
+        }
+      ],
+      "osDisk": null,
+      "dataDisks": []
+    }
+  ],
+  "skip_token": null,
+  "total_records": 1
+}

@@ -1,0 +1,18 @@
+{
+  "count": 1,
+  "data": [
+    {
+      "id": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourceGroups/rg-shop/providers/Microsoft.Web/sites/func-orders",
+      "name": "func-orders",
+      "type": "microsoft.web/sites",
+      "kind": "functionapp,linux",
+      "location": "uksouth",
+      "resourceGroup": "rg-shop",
+      "subscriptionId": "bbbbbbbb-0000-0000-0000-000000000002",
+      "subnet": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourceGroups/rg-spoke/providers/Microsoft.Network/virtualNetworks/vnet-shop/subnets/apps",
+      "plan": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourceGroups/rg-shop/providers/Microsoft.Web/serverfarms/plan-shop"
+    }
+  ],
+  "skip_token": null,
+  "total_records": 1
+}

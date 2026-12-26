@@ -1,0 +1,43 @@
+{
+  "count": 2,
+  "data": [
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-shop/providers/Microsoft.Compute/virtualMachines/vm-web-1",
+      "name": "vm-web-1",
+      "type": "microsoft.compute/virtualmachines",
+      "kind": "",
+      "location": "uksouth",
+      "resourceGroup": "rg-shop",
+      "subscriptionId": "00000000-0000-0000-0000-000000000001",
+      "networkInterfaces": [
+        {
+          "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-shop/providers/Microsoft.Network/networkInterfaces/nic-web-1"
+        }
+      ],
+      "osDisk": null,
+      "dataDisks": [],
+      "principalId": null,
+      "userAssigned": null
+    },
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-shop/providers/Microsoft.Compute/virtualMachines/vm-web-2",
+      "name": "vm-web-2",
+      "type": "microsoft.compute/virtualmachines",
+      "kind": "",
+      "location": "uksouth",
+      "resourceGroup": "rg-shop",
+      "subscriptionId": "00000000-0000-0000-0000-000000000001",
+      "networkInterfaces": [
+        {
+          "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-shop/providers/Microsoft.Network/networkInterfaces/nic-web-2"
+        }
+      ],
+      "osDisk": null,
+      "dataDisks": [],
+      "principalId": null,
+      "userAssigned": null
+    }
+  ],
+  "skip_token": null,
+  "total_records": 2
+}

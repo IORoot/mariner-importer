@@ -22,6 +22,16 @@ export interface AzureKind {
  */
 export const IDS = 'ids = extract_all(@"(?i)(/subscriptions/[0-9a-f-]{36}(?:/[\\w.()-]+)+)", tostring(properties))';
 
+/**
+ * The ids of the identities a thing holds, its own and shared ones, by which role assignments name it. Nothing
+ * secret comes with them.
+ */
+export const IDENTITY = ["principalId = identity.principalId", "userAssigned = identity.userAssignedIdentities"];
+
+/** Only the names of the vaults that certificate settings point into: no certificate or secret comes with them. */
+const CERTIFICATE_VAULTS =
+  'vaults = extract_all(@"(?i)https://([a-z0-9-]+)\\.vault\\.", strcat(tostring(properties.sslCertificates), tostring(properties.trustedRootCertificates)))';
+
 const NETWORKED = ["virtual-networks"];
 const WIRED = ["network-interfaces", "virtual-networks"];
 
@@ -43,7 +53,14 @@ const kind = (
 });
 
 /** A kind that is drawn by itself, so that all there is to say is what it is. */
-const plain = (file: string, names: string, types: string, what: string, needs?: readonly string[]): AzureKind =>
+const plain = (
+  file: string,
+  names: string,
+  types: string,
+  what: string,
+  needs?: readonly string[],
+  more: readonly string[] = [],
+): AzureKind =>
   kind(
     file,
     names,
@@ -52,7 +69,7 @@ const plain = (file: string, names: string, types: string, what: string, needs?:
       `Reads your ${what}: names, resource groups, and the ids of what each one uses.`,
       `Used to draw and join your ${what}. Skip it and none of them appear in the diagram.`,
     ],
-    [IDS],
+    [IDS, ...more],
     needs,
   );
 
@@ -94,6 +111,7 @@ export const KINDS: readonly AzureKind[] = [
       "networkInterfaces = properties.networkProfile.networkInterfaces",
       "osDisk = properties.storageProfile.osDisk.managedDisk.id",
       "dataDisks = properties.storageProfile.dataDisks",
+      ...IDENTITY,
     ],
     WIRED,
   ),
@@ -105,7 +123,7 @@ export const KINDS: readonly AzureKind[] = [
       "Reads your scale sets: their names and the subnets their machines join.",
       "Used to draw each scale set in its subnet. Skip it and none appear in the diagram.",
     ],
-    ["networkInterfaces = properties.virtualMachineProfile.networkProfile.networkInterfaceConfigurations"],
+    ["networkInterfaces = properties.virtualMachineProfile.networkProfile.networkInterfaceConfigurations", ...IDENTITY],
     NETWORKED,
   ),
   plain("disks", "managed-disk", "compute/disks", "managed disks"),
@@ -114,10 +132,14 @@ export const KINDS: readonly AzureKind[] = [
     "nsg",
     "network/networksecuritygroups",
     [
-      "Reads your network security groups: their names, and the subnets and interfaces they guard.",
-      "Used to draw each one by what it guards. Skip it and none appear. Its rules are not read.",
+      "Reads your network security groups: what they guard, and their rules, with ports and addresses.",
+      "Used to draw each one with its rules, which shows open ports. Skip it and none appear.",
     ],
-    ["subnets = properties.subnets", "networkInterfaces = properties.networkInterfaces"],
+    [
+      "subnets = properties.subnets",
+      "networkInterfaces = properties.networkInterfaces",
+      "rules = properties.securityRules",
+    ],
     WIRED,
   ),
   kind(
@@ -147,15 +169,34 @@ export const KINDS: readonly AzureKind[] = [
     "app-gateway",
     "network/applicationgateways",
     [
-      "Reads your application gateways: their subnet, front ends and back ends. No certificates.",
+      "Reads your application gateways: their subnet, front ends and back ends, and certificate vault names. No certificates.",
       "Used to draw each one and join it to what it serves. Skip it and none appear.",
     ],
     [
       "gatewayConfigurations = properties.gatewayIPConfigurations",
       "frontends = properties.frontendIPConfigurations",
       "backends = properties.backendAddressPools",
+      CERTIFICATE_VAULTS,
+      ...IDENTITY,
     ],
     WIRED,
+  ),
+  // A rule's match values come with it, as a query can't easily leave them behind. They aren't drawn.
+  kind(
+    "waf-policies",
+    "waf",
+    "network/applicationgatewaywebapplicationfirewallpolicies",
+    [
+      "Reads your web application firewall policies: their rules, what each matches, and gateways.",
+      "Used to draw each one with its rules, joined to its gateway. Skip it and rules are missing.",
+    ],
+    [
+      "customRules = properties.customRules",
+      "managedRuleSets = properties.managedRules.managedRuleSets",
+      "gateways = properties.applicationGateways",
+      "listeners = properties.httpListeners",
+      "pathRules = properties.pathBasedRules",
+    ],
   ),
   kind(
     "private-endpoints",
@@ -175,7 +216,7 @@ export const KINDS: readonly AzureKind[] = [
   kind(
     "vpn-gateways",
     "vpn-gateway",
-    "network/virtualnetworkgateways",
+    "network/virtualnetworkgateways network/vpngateways",
     [
       "Reads your VPN and ExpressRoute gateways: their names and subnets.",
       "Used to draw each gateway in its network. Skip it and none appear.",
@@ -228,16 +269,17 @@ export const KINDS: readonly AzureKind[] = [
       "Reads your web and function apps: their names, plans and subnets. Never their settings.",
       "Used to draw each app. Skip it and no apps appear in the diagram.",
     ],
-    ["subnet = properties.virtualNetworkSubnetId", "plan = properties.serverFarmId"],
+    ["subnet = properties.virtualNetworkSubnetId", "plan = properties.serverFarmId", ...IDENTITY],
     NETWORKED,
   ),
-  plain("kubernetes-clusters", "aks", "containerservice/managedclusters", "Kubernetes clusters", NETWORKED),
+  plain("kubernetes-clusters", "aks", "containerservice/managedclusters", "Kubernetes clusters", NETWORKED, IDENTITY),
   plain(
     "container-apps",
     "container-apps",
     "app/containerapps app/jobs app/managedenvironments",
     "container apps and their environments",
     NETWORKED,
+    IDENTITY,
   ),
   plain("container-registries", "container-registry", "containerregistry/registries", "container registries"),
   plain("storage-accounts", "storage-account", "storage/storageaccounts", "storage accounts"),
@@ -245,14 +287,14 @@ export const KINDS: readonly AzureKind[] = [
   plain(
     "postgresql-servers",
     "postgresql",
-    "dbforpostgresql/flexibleservers dbforpostgresql/servers",
+    "dbforpostgresql/flexibleservers dbforpostgresql/servers dbforpostgresql/servergroupsv2",
     "PostgreSQL servers",
     NETWORKED,
   ),
   plain("cosmos-db", "cosmos-db", "documentdb/databaseaccounts", "Cosmos DB accounts"),
   plain("redis", "redis", "cache/redis cache/redisenterprise", "Redis caches", NETWORKED),
   plain("key-vaults", "key-vault", "keyvault/vaults keyvault/managedhsms", "key vaults"),
-  plain("api-management", "api-management", "apimanagement/service", "API Management services", NETWORKED),
+  plain("api-management", "api-management", "apimanagement/service", "API Management services", NETWORKED, IDENTITY),
   plain("service-bus", "service-bus", "servicebus/namespaces", "Service Bus namespaces"),
   plain("event-hubs", "event-hubs", "eventhub/namespaces", "Event Hubs namespaces"),
   kind(
@@ -265,6 +307,12 @@ export const KINDS: readonly AzureKind[] = [
     ],
     ["source = properties.source", IDS],
   ),
-  plain("monitoring", "monitor", "operationalinsights/workspaces insights/components", "monitoring workspaces"),
+  plain(
+    "monitoring",
+    "monitor",
+    "operationalinsights/workspaces insights/components monitor/accounts",
+    "monitoring workspaces",
+  ),
+  plain("logic-workflows", "logic-apps", "logic/workflows", "Logic Apps workflows", undefined, IDENTITY),
   plain("ai-services", "ai-foundry", "cognitiveservices/accounts", "AI services"),
 ];

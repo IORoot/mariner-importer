@@ -1,0 +1,31 @@
+{
+  "count": 1,
+  "data": [
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-shop",
+      "name": "vnet-shop",
+      "type": "microsoft.network/virtualnetworks",
+      "kind": "",
+      "location": "uksouth",
+      "resourceGroup": "rg-network",
+      "subscriptionId": "00000000-0000-0000-0000-000000000001",
+      "subnets": [
+        {
+          "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-shop/subnets/web",
+          "name": "web"
+        },
+        {
+          "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-shop/subnets/data",
+          "name": "data"
+        },
+        {
+          "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-shop/subnets/apps",
+          "name": "apps"
+        }
+      ],
+      "peerings": []
+    }
+  ],
+  "skip_token": null,
+  "total_records": 1
+}

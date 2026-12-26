@@ -1,0 +1,10 @@
+17 nodes and 6 links.
+Not drawn:
+  ids of things that weren't read ×1
+What the commands can't show, so a missing link doesn't mean there is no connection:
+  what an app connects to, if only its settings or connection strings say
+  what Event Grid triggers, where Azure Resource Graph doesn't hold the subscription
+  what is inside a service, such as queues, containers and tables
+  what runs inside a Kubernetes cluster
+  whether anything really passes along a link
+Wrote all-links.mariner

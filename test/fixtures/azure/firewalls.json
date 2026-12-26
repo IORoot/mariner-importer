@@ -1,0 +1,19 @@
+{
+  "count": 1,
+  "data": [
+    {
+      "id": "/subscriptions/aaaaaaaa-0000-0000-0000-000000000001/resourceGroups/rg-network/providers/Microsoft.Network/azureFirewalls/fw-hub",
+      "name": "fw-hub",
+      "type": "microsoft.network/azurefirewalls",
+      "kind": "",
+      "location": "uksouth",
+      "resourceGroup": "rg-network",
+      "subscriptionId": "aaaaaaaa-0000-0000-0000-000000000001",
+      "ids": [
+        "/subscriptions/aaaaaaaa-0000-0000-0000-000000000001/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-hub/subnets/AzureFirewallSubnet"
+      ]
+    }
+  ],
+  "skip_token": null,
+  "total_records": 1
+}

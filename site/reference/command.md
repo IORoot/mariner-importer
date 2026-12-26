@@ -1,7 +1,7 @@
 # Command
 
 ```txt
-mariner-import <terraform|compose|kubernetes> <folder> [options]
+mariner-import <terraform|compose|kubernetes|azure> <folder> [options]
 mariner-import azure --commands <folder> [options]
 ```
 
@@ -16,10 +16,11 @@ Options can go anywhere after the command. Write a value after a space or an equ
 | Option | For | Repeatable |
 |---|---|---|
 | [`-o`, `--output <file>`](#output) | every import type | |
-| [`--root <folder>`](#root) | every import type | ✓ |
+| [`--root <folder>`](#root) | every import type but `azure` | ✓ |
 | [`--all-links`](#all-links) | every import type | |
 | [`--all`](#all) | every import type | |
 | [`--dry-run`](#dry-run) | every import type | |
+| [`--partial`](#partial) | `azure` | |
 | [`--force`](#force) | every import type | |
 | [`-h`, `--help`](#help) | | |
 | [`--var-file <file>`](/importers/terraform#var-file) | `terraform` | ✓ |
@@ -33,6 +34,7 @@ Options can go anywhere after the command. Write a value after a space or an equ
 | [`--types <a,b>`](#types) | `azure` | ✓ |
 | [`--resource-group <name>`](#resource-group) | `azure` | ✓ |
 | [`--subscription <id>`](#subscription) | `azure` | ✓ |
+| [`--group-by <how>`](#group-by) | `azure` | |
 
 ## Options for every import type {#every-import-type}
 
@@ -72,11 +74,11 @@ It can't be used with [`--file`](/importers/docker-compose#file), or when a sing
 
 ### `--all-links` {#all-links}
 
-Draws the [hidden links](/learn/what-is-drawn#hidden-links). What they are depends on the import type: [Terraform](/importers/terraform#all-links), [Docker Compose](/importers/docker-compose#all-links), [Kubernetes](/importers/kubernetes#all-links).
+Draws the [hidden links](/learn/what-is-drawn#hidden-links). What they are depends on the import type: [Terraform](/importers/terraform#all-links), [Azure](/importers/azure#all-links), [Docker Compose](/importers/docker-compose#all-links), [Kubernetes](/importers/kubernetes#all-links).
 
 ### `--all` {#all}
 
-Draws everything the importer can read, including the [plumbing](/learn/what-is-drawn#plumbing). It includes `--all-links`. What is added depends on the import type: [Terraform](/importers/terraform#all), [Docker Compose](/importers/docker-compose#all), [Kubernetes](/importers/kubernetes#all).
+Draws everything the importer can read, including the [plumbing](/learn/what-is-drawn#plumbing). It includes `--all-links`. What is added depends on the import type: [Terraform](/importers/terraform#all), [Azure](/importers/azure#all), [Docker Compose](/importers/docker-compose#all), [Kubernetes](/importers/kubernetes#all).
 
 ### `--dry-run` {#dry-run}
 
@@ -104,7 +106,7 @@ Prints the options. The short form is `-h`.
 
 ## Azure commands {#azure}
 
-`azure` doesn't read a folder of code. It writes commands for you to run against what is in Azure. The importer never runs `az` and never contacts Azure. Drawing what the commands return isn't built yet.
+`azure` doesn't read code. It writes commands for you to run against what is in Azure, then [draws the folder of results](/importers/azure). The importer never runs `az` and never contacts Azure.
 
 ### `--commands` {#commands}
 
@@ -114,18 +116,20 @@ Writes `commands.sh` and `plan.json` into this folder, and makes the folder if i
 mariner-import azure --commands ./azure
 ```
 
-Read `commands.sh`, then run it where `az` is logged in. Every `az` command in it only reads, is `az account list` or `az graph query`, and has two lines saying what it reads and why. Delete any you don't want to run. Each saves a JSON file beside the script.
+Read `commands.sh`, then [run it](/importers/azure#run) where `az` is logged in. Every `az` command in it only reads, is `az account list` or `az graph query`, and has two lines saying what it reads and why. Delete any you don't want to run. Each saves a JSON file beside the script.
 
-- It needs the `resource-graph` extension: `az extension add --name resource-graph`. The script doesn't install it.
-- An account with only the Reader role is enough.
+- It needs the `resource-graph` extension: `az extension add --name resource-graph`, which installs it on that computer only. The script doesn't install it.
+- Use an account that has only the Reader role.
 - The results hold names, ids and network details. Keep them out of a repository.
 - A folder that already holds results is refused, unless [`--force`](#force) is given, which removes the ones about to be asked for again.
 
-With [`--dry-run`](#dry-run) the script is printed and nothing is written. `--output`, `--root`, `--all` and `--all-links` don't apply.
+With [`--dry-run`](#dry-run) the script is printed and nothing is written. `--output`, `--root`, `--all`, `--all-links`, `--group-by` and [`--partial`](#partial) don't apply.
+
+Each of the next three narrows what [`--commands`](#commands) asks for, and what [is drawn from a folder](/importers/azure#part).
 
 ### `--types` {#types}
 
-Only these types, separated by commas. Give Azure's name, such as `microsoft.compute/virtualmachines`, or a short one, such as `vm` or `nsg`. What is needed to place them, such as networks for virtual machines, gets commands too, which say so.
+Only these types, separated by commas. Give Azure's name, such as `microsoft.compute/virtualmachines`, or a short one, such as `vm` or `nsg`. What is needed to place them, such as networks for virtual machines, gets commands too, which say so. The two for [roles](/importers/azure#roles) are written only if a chosen type can have an identity. A fitting named here is drawn. A word that is neither is refused, with a list of the short names.
 
 ```sh
 mariner-import azure --commands ./azure --types vm,nsg
@@ -133,7 +137,7 @@ mariner-import azure --commands ./azure --types vm,nsg
 
 ### `--resource-group` {#resource-group}
 
-Only this resource group. Virtual networks in other groups may still be asked for, by a command that says so, as a virtual machine is often in a network that is elsewhere.
+Only this resource group. With `--commands`, virtual networks in other groups may still be asked for, by a command that says so, as a virtual machine is often in a network that is elsewhere.
 
 ```sh
 mariner-import azure --commands ./azure --resource-group shop-rg
@@ -145,6 +149,22 @@ Only this subscription, by its id.
 
 ```sh
 mariner-import azure --commands ./azure --subscription 00000000-0000-0000-0000-000000000000
+```
+
+### `--partial` {#partial}
+
+Draws a folder whose results [stopped before the last one](/importers/azure#pages), rather than rewriting `commands.sh` to fetch the rest.
+
+```sh
+mariner-import azure ./azure --partial -o live.mariner
+```
+
+### `--group-by` {#group-by}
+
+What things [stand in](/importers/azure#group-by): `network`, the default, or `resource-group`. It is for drawing a folder, and the import record remembers it.
+
+```sh
+mariner-import azure ./azure --group-by resource-group -o live.mariner
 ```
 
 ## What it prints
@@ -159,12 +179,12 @@ mariner-import azure --commands ./azure --subscription 00000000-0000-0000-0000-0
 | Code | Means |
 |---|---|
 | 0 | the import worked, whether or not anything changed, and even if there were warnings |
-| 1 | the import stopped, and nothing was written |
-| 2 | the import type or the folder is missing, or there is something extra |
+| 1 | the import stopped, and no diagram was written. Azure results [with more to come](/importers/azure#pages) also rewrite `commands.sh` |
+| 2 | the import type or the folder is missing, or there is something extra. `azure` with no folder is 1 |
 
 ## Files it writes
 
-Only the diagram and its import record. Each is written to a temporary file first and then renamed, so that a stopped import doesn't leave half a diagram.
+An import writes only the diagram and its import record, or, for Azure results [with more to come](/importers/azure#pages), `commands.sh`. [`--commands`](#commands) writes `commands.sh` and `plan.json`. Each is written to a temporary file first and then renamed, so that a stopped import doesn't leave half a diagram.
 
 ## Environment variables
 

@@ -1,0 +1,25 @@
+{
+  "count": 1,
+  "data": [
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-shop/providers/Microsoft.Network/privateEndpoints/pe-sql",
+      "name": "pe-sql",
+      "type": "microsoft.network/privateendpoints",
+      "kind": "",
+      "location": "uksouth",
+      "resourceGroup": "rg-shop",
+      "subscriptionId": "00000000-0000-0000-0000-000000000001",
+      "subnet": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-shop/subnets/data",
+      "connections": [
+        {
+          "properties": {
+            "privateLinkServiceId": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-shop/providers/Microsoft.Sql/servers/sql-shop"
+          }
+        }
+      ],
+      "manualConnections": []
+    }
+  ],
+  "skip_token": null,
+  "total_records": 1
+}

@@ -56,6 +56,14 @@ export const stories = [
     ],
   },
   {
+    folder: 'azure',
+    steps: [
+      run('azure-commands', 'azure', '--commands', 'azure', '--types', 'vm', '--dry-run'),
+      run('azure', 'azure', 'live', '-o', 'live.mariner'),
+      run('azure-all-links', 'azure', 'live', '--all-links', '-o', 'all-links.mariner'),
+    ],
+  },
+  {
     folder: 'tutorial',
     steps: [
       run('tutorial-print', 'compose', '.'),

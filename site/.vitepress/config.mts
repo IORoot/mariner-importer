@@ -13,7 +13,7 @@ const versions = `Importer ${pkg.version} · Mariner.js ${marinerJs}`;
 export default defineConfig({
   base,
   title: 'Mariner importer',
-  description: 'Turn Terraform, Docker Compose and Kubernetes into diagrams, and keep them up to date',
+  description: 'Turn Terraform, Docker Compose, Kubernetes and live Azure into diagrams, and keep them up to date',
   srcExclude: ['README.md', 'examples/**'],
   cleanUrls: true,
   lastUpdated: true,
@@ -65,6 +65,7 @@ export default defineConfig({
           { text: 'Kubernetes manifests', link: '/importers/kubernetes' },
           { text: 'Helm charts', link: '/importers/helm' },
           { text: 'Kustomize overlays', link: '/importers/kustomize' },
+          { text: 'Azure', link: '/importers/azure' },
         ],
       },
       {

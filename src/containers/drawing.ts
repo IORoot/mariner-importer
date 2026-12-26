@@ -1,5 +1,12 @@
 /** Collects the Nodes and Links of a diagram of containers. */
-import type { ImportedLink, ImportedNode, ImportType, Infrastructure, LinkOperator } from "../infrastructure.ts";
+import {
+  type ImportedLink,
+  type ImportedNode,
+  type ImportType,
+  type Infrastructure,
+  linkKey,
+  type LinkOperator,
+} from "../infrastructure.ts";
 
 /** Why two things are joined, from the weakest reason to the strongest. The strongest decides the direction. */
 export type Reason = "joined" | "starts after" | "uses";
@@ -42,7 +49,7 @@ export class ContainerDrawing {
   /** `hidden` names a kind of Link there are too many of to draw unless asked. */
   link(from: string, to: string, reason: Reason, label?: string, hidden?: string): void {
     if (from === to) return;
-    const key = [from, to].sort().join(" & ");
+    const key = linkKey([from, to]);
     if (hidden && !this.#allLinks) {
       this.#hidden.set(key, hidden);
       return;

@@ -63,8 +63,30 @@ test.each<AzureCommandOptions>([
 test("everything: a command for each kind, and one for the rest", () => {
   const all = files();
   expect(all).toEqual(expect.arrayContaining(["subscriptions", "resource-groups", "virtual-machines", "other-types"]));
-  const rest = azOnly(azureCommands().script).at(-1)!;
+  const rest = azOnly(azureCommands().script).find((command) => command.endsWith("> other-types.json"))!;
   expect(rest).toContain('where type !in~ ("microsoft.network/virtualnetworks",');
+});
+
+test("who may use what is asked of apps and services only, and identities only of what can hold one", () => {
+  const { script } = azureCommands({ resourceGroups: ["a"], subscriptions: [ID] });
+  const commands = azOnly(script);
+  const assignments = commands.find((command) => command.endsWith("> role-assignments.json"))!;
+  expect(assignments).toContain('tostring(properties.principalType) =~ "ServicePrincipal"');
+  expect(assignments).toContain('resourceGroup in~ ("a")');
+  // Built-in roles belong to no subscription.
+  expect(commands.find((command) => command.endsWith("> role-names.json"))).not.toContain("--subscriptions");
+  const identified = commands.filter((command) => command.includes("identity."));
+  expect(identified.map((command) => command.split("> ")[1]!.replace(".json", ""))).toEqual([
+    "virtual-machines",
+    "scale-sets",
+    "application-gateways",
+    "web-apps",
+    "kubernetes-clusters",
+    "container-apps",
+    "api-management",
+    "logic-workflows",
+    "other-types",
+  ]);
 });
 
 test("chosen types bring what places them, and say so", () => {
@@ -74,16 +96,27 @@ test("chosen types bring what places them, and say so", () => {
     "virtual-networks",
     "network-interfaces",
     "virtual-machines",
+    "role-assignments",
+    "role-names",
   ]);
   const { script, plan } = azureCommands({ types: ["vm"] });
   expect(script.match(/Only to place or join what you chose/g)).toHaveLength(2);
-  expect(JSON.parse(plan).results.at(-1)).toEqual({
+  // Nothing that could be chosen here holds an identity.
+  expect(files({ types: ["storage-account"] })).not.toContain("role-assignments");
+  expect(JSON.parse(plan).results.at(-3)).toEqual({
     file: "virtual-machines.json",
     kind: "virtual-machines",
     types: ["microsoft.compute/virtualmachines"],
+    named: true,
   });
   expect(files({ types: ["storage-account"] })).toEqual(["subscriptions", "resource-groups", "storage-accounts"]);
-  expect(files({ types: ["contoso.things/widgets"] })).toEqual(["subscriptions", "resource-groups", "chosen-types"]);
+  expect(files({ types: ["contoso.things/widgets"] })).toEqual([
+    "subscriptions",
+    "resource-groups",
+    "chosen-types",
+    "role-assignments",
+    "role-names",
+  ]);
 });
 
 test("resource groups narrow all but the networks that only place things", () => {
@@ -105,12 +138,12 @@ test.each<[AzureCommandOptions, string]>([
   expect(() => azureCommands(options)).toThrow(why);
 });
 
-test("nothing that writes them can start a program or open a connection", async () => {
+test("nothing that writes or reads them can start a program or open a connection", async () => {
   const folder = fileURLToPath(new URL("../src/azure", import.meta.url));
   for (const file of await readdir(folder)) {
     const code = await readFile(join(folder, file), "utf8");
     for (const [, from] of code.matchAll(/(?:from|import)\s*\(?\s*"([^"]+)"/g))
-      expect(from).toMatch(/^(\.\/|\.\.\/infrastructure\.ts$)/);
+      expect(from).toMatch(/^(\.\/|\.\.\/infrastructure\.ts$|node:fs\/promises$|node:path$)/);
     expect(code).not.toMatch(/\b(fetch|require|eval|WebSocket|process)\b\s*[.(]|import\s*\(/);
   }
 });
@@ -149,8 +182,8 @@ test("someone else's commands.sh is left alone", async () => {
 
 test("says what doesn't go together, and writes nothing", async () => {
   await expect(run(["azure", "--commands", at, "-o", "x.mariner"])).rejects.toThrow("--output doesn't apply");
-  await expect(run(["azure"])).rejects.toThrow("needs --commands");
-  await expect(run(["azure", at])).rejects.toThrow("isn't built yet");
+  await expect(run(["azure"])).rejects.toThrow("needs a folder of results, or --commands");
+  await expect(run(["azure", at, "--commands", at])).rejects.toThrow("not both");
   await expect(run(["compose", at, "--types", "vm"])).rejects.toThrow("--types is only for azure");
   vi.spyOn(console, "log").mockImplementation(() => {});
   expect(await run(["azure", "--commands", join(at, "no"), "--dry-run"])).toBe(0);

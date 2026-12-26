@@ -1,0 +1,57 @@
+{
+  "count": 3,
+  "data": [
+    {
+      "id": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourceGroups/rg-spoke/providers/Microsoft.Network/networkSecurityGroups/nsg-web",
+      "name": "nsg-web",
+      "type": "microsoft.network/networksecuritygroups",
+      "kind": "",
+      "location": "uksouth",
+      "resourceGroup": "rg-spoke",
+      "subscriptionId": "bbbbbbbb-0000-0000-0000-000000000002",
+      "subnets": [
+        {
+          "id": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourceGroups/rg-spoke/providers/Microsoft.Network/virtualNetworks/vnet-shop/subnets/web",
+          "resourceGroup": "rg-spoke"
+        }
+      ],
+      "networkInterfaces": null,
+      "rules": []
+    },
+    {
+      "id": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourceGroups/rg-spoke/providers/Microsoft.Network/networkSecurityGroups/nsg-shared",
+      "name": "nsg-shared",
+      "type": "microsoft.network/networksecuritygroups",
+      "kind": "",
+      "location": "uksouth",
+      "resourceGroup": "rg-spoke",
+      "subscriptionId": "bbbbbbbb-0000-0000-0000-000000000002",
+      "subnets": [
+        {
+          "id": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourceGroups/rg-spoke/providers/Microsoft.Network/virtualNetworks/vnet-shop/subnets/data",
+          "resourceGroup": "rg-spoke"
+        },
+        {
+          "id": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourceGroups/rg-spoke/providers/Microsoft.Network/virtualNetworks/vnet-shop/subnets/apps",
+          "resourceGroup": "rg-spoke"
+        }
+      ],
+      "networkInterfaces": null,
+      "rules": []
+    },
+    {
+      "id": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourceGroups/rg-spoke/providers/Microsoft.Network/networkSecurityGroups/nsg-unused",
+      "name": "nsg-unused",
+      "type": "microsoft.network/networksecuritygroups",
+      "kind": "",
+      "location": "uksouth",
+      "resourceGroup": "rg-spoke",
+      "subscriptionId": "bbbbbbbb-0000-0000-0000-000000000002",
+      "subnets": null,
+      "networkInterfaces": null,
+      "rules": []
+    }
+  ],
+  "skip_token": null,
+  "total_records": 3
+}

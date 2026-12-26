@@ -1,0 +1,17 @@
+{
+  "count": 1,
+  "data": [
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-shop/providers/Microsoft.Storage/storageAccounts/shopreceipts",
+      "name": "shopreceipts",
+      "type": "microsoft.storage/storageaccounts",
+      "kind": "",
+      "location": "uksouth",
+      "resourceGroup": "rg-shop",
+      "subscriptionId": "00000000-0000-0000-0000-000000000001",
+      "ids": null
+    }
+  ],
+  "skip_token": null,
+  "total_records": 1
+}

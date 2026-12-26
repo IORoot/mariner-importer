@@ -1,0 +1,32 @@
+%% Made by mariner-importer. Import again to update it: your own changes are kept.
+azure-subscription subscription-shop "Shop" [at: 0,0] {
+  azure-resource-group resource-group-rg-network "rg-network" [at: 6,6] {
+    azure-vnet vnet-vnet-shop "vnet-shop" [at: 40,6] {
+      azure-subnet subnet-web "web" [at: 6,6] {
+        azure-vm vm-vm-web-1 "vm-web-1" [at: 6,6]
+        azure-vm vm-vm-web-2 "vm-web-2" [at: 6,30]
+        azure-load-balancer load-balancer-lb-web "lb-web" [at: 6,54]
+      }
+      azure-subnet subnet-data "data" [at: 6,88] {
+        azure-private-endpoint private-endpoint-pe-sql "pe-sql" [at: 6,6]
+      }
+      azure-subnet subnet-apps "apps" [at: 6,122] {
+        azure-functions functions-func-orders "func-orders" [at: 6,6]
+      }
+    }
+    azure-nsg nsg-nsg-web "nsg-web" [at: 6,18] {
+      azure-nsg-rule rule-nsg-web-allow-https "Allow 443 in\n100 allow-https" [at: 6,6]
+      azure-nsg-rule rule-nsg-web-deny-ssh "Deny 22 in\n4000 deny-ssh" [at: 6,22]
+    }
+  }
+  azure-resource-group resource-group-rg-shop "rg-shop" [at: 6,176] {
+    azure-storage-account storage-account-shopreceipts "shopreceipts" [at: 6,30]
+    azure-sql-database sql-database-sql-shop "sql-shop" [at: 6,6]
+  }
+}
+
+nsg-nsg-web --- vm-vm-web-1 [from: right, to: left, via: 44,42 44,29, color: #6b7280, id: link-nsg-nsg-web-vm-vm-web-1]
+nsg-nsg-web --- vm-vm-web-2 [from: right, to: left, via: 44,42 44,53, color: #6b7280, id: link-nsg-nsg-web-vm-vm-web-2]
+private-endpoint-pe-sql --> sql-database-sql-shop [id: link-private-endpoint-pe-sql-sql-database-sql-shop]
+load-balancer-lb-web --> vm-vm-web-2 [id: link-load-balancer-lb-web-vm-vm-web-2]
+load-balancer-lb-web --> vm-vm-web-1 [id: link-load-balancer-lb-web-vm-vm-web-1]

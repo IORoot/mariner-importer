@@ -7,20 +7,23 @@ Turns infrastructure code into [Mariner](https://github.com/IORoot/mariner.js) d
 - **Terraform** for Azure; AWS and Google Cloud are next
 - **Docker Compose**
 - **Kubernetes** manifests, Helm charts and Kustomize overlays
+- **Azure** as it is running, from the results of read-only commands that you run
 
-It never deploys anything, uses credentials or goes online.
+It never deploys anything, uses credentials or goes online. For live Azure it writes `az` commands, and you run them.
 
 The [documentation](https://ioroot.github.io/mariner-importer/) has quick starts, a tutorial and a page for each kind of import.
 
 ## Use
 
-Needs Node 22.18 or later and pnpm. Charts also need `helm`, and overlays `kubectl`.
+Needs Node 22.18 or later and pnpm. Charts also need `helm`, and overlays `kubectl`. Live Azure needs `az` wherever you run its commands, not necessarily here.
 
 ```sh
 pnpm install
 node src/cli.ts terraform ./infra -o infra.mariner
 node src/cli.ts compose ./app -o app.mariner
 node src/cli.ts kubernetes ./deploy -o cluster.mariner
+node src/cli.ts azure --commands ./azure   # then: sh ./azure/commands.sh
+node src/cli.ts azure ./azure -o live.mariner   # --all-links shows which apps may use what
 ```
 
 Run the same command again after the code changes. The code decides what exists; your labels, colours, positions, ids and hand-added things are kept, and what you deleted stays deleted. That relies on `infra.mariner.import.json`, written beside the diagram: commit both.
@@ -41,6 +44,12 @@ Run the same command again after the code changes. The code decides what exists;
 | Compose | `--profile <name>` | Include the services behind this profile; repeatable |
 | Helm | `--values <file>`, `--set <name=value>` | Chart values, for every chart imported; repeatable |
 | Kubernetes | `--namespace <name>` | Where whatever names no namespace goes |
+| Azure | `--commands <folder>` | Write the commands for you to run |
+| Azure | `--types <a,b>`, `--resource-group <name>`, `--subscription <id>` | Ask for, or draw, only these |
+| Azure | `--group-by <network\|resource-group>` | What things stand in |
+| Azure | `--partial` | Draw results that aren't all there |
+
+`--root` is for every kind but Azure.
 
 ## What you get
 
@@ -66,7 +75,16 @@ Run the same command again after the code changes. The code decides what exists;
 - ConfigMaps, Secrets, permissions, Jobs, Helm hooks and types it doesn't know are left out; `--all` draws all but the hooks.
 - Helm and kubectl only write out manifests here. They are given no cluster and no way to the network, so a chart's own charts must be downloaded first.
 
-### Both of those
+### Azure
+
+- `commands.sh` only reads, with `az account list` and `az graph query`. Use an account with only the Reader role. It needs `az extension add --name resource-graph`, which installs on your computer only.
+- The commands can be run on another machine, or in Azure Cloud Shell on Windows: copy `commands.sh` and `plan.json` there, and the results back.
+- Keep the results out of a repository. They and the diagram show open ports, from your security group rules, and the results hold allowed and public IP addresses, and whatever your web application firewall rules match. The import record holds resource ids, which include subscription ids.
+- App settings and connection strings are never asked for, as they hold passwords, so what they connect isn't drawn.
+
+The [Azure page](https://ioroot.github.io/mariner-importer/importers/azure) says more.
+
+### Compose and Kubernetes
 
 - **Arrows** come from settings that name another service (`DB_HOST=db`), and in Compose from `depends_on` too. An address that is only in a program's own code can't be seen.
 - **Telemetry links**, from settings such as `OTEL_EXPORTER_OTLP_ENDPOINT`, are left out unless `--all-links` is given.
@@ -77,7 +95,7 @@ Icons are loaded from simpleicons.org when the diagram is viewed.
 
 ## Limits
 
-- It shows what the code says, not what is running.
+- From code, it shows what the code says, not what is running. From Azure, only what Azure Resource Graph holds and your login can read.
 - `.tf.json` files, Terragrunt, and what Argo CD, Flux or an operator would make aren't read.
 - Past about 100 Links a diagram is hard to read, and slow for Mariner to open, taking up to minutes. Use `--root` to import less at a time.
 
@@ -91,7 +109,7 @@ const { source, record, changes, notes } = await importTerraform("./infra");
 const next = await importTerraform("./infra", {}, { source, record });
 ```
 
-`importCompose` and `importKubernetes` work the same way. `importInfrastructure` does the same for Nodes and Links from anywhere else, which is how another import type is added.
+`importCompose`, `importKubernetes` and `importAzure` work the same way. `importInfrastructure` does the same for Nodes and Links from anywhere else, which is how another import type is added.
 
 ## Develop
 

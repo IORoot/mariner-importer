@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "written": "2026-12-26T00:00:00.000Z",
+  "types": [
+    "vm",
+    "nsg",
+    "load-balancer",
+    "private-endpoint",
+    "app-service",
+    "storage-account",
+    "sql-database"
+  ],
+  "results": [
+    {
+      "file": "subscriptions.json",
+      "kind": "subscriptions"
+    },
+    {
+      "file": "resource-groups.json",
+      "kind": "resource-groups"
+    },
+    {
+      "file": "virtual-networks.json",
+      "kind": "virtual-networks",
+      "types": [
+        "microsoft.network/virtualnetworks"
+      ],
+      "neededOnly": true
+    },
+    {
+      "file": "network-interfaces.json",
+      "kind": "network-interfaces",
+      "types": [
+        "microsoft.network/networkinterfaces"
+      ],
+      "neededOnly": true
+    },
+    {
+      "file": "virtual-machines.json",
+      "kind": "virtual-machines",
+      "types": [
+        "microsoft.compute/virtualmachines"
+      ],
+      "named": true
+    },
+    {
+      "file": "network-security-groups.json",
+      "kind": "network-security-groups",
+      "types": [
+        "microsoft.network/networksecuritygroups"
+      ],
+      "named": true
+    },
+    {
+      "file": "load-balancers.json",
+      "kind": "load-balancers",
+      "types": [
+        "microsoft.network/loadbalancers"
+      ],
+      "named": true
+    },
+    {
+      "file": "private-endpoints.json",
+      "kind": "private-endpoints",
+      "types": [
+        "microsoft.network/privateendpoints"
+      ],
+      "named": true
+    },
+    {
+      "file": "web-apps.json",
+      "kind": "web-apps",
+      "types": [
+        "microsoft.web/sites",
+        "microsoft.web/staticsites",
+        "microsoft.web/hostingenvironments"
+      ],
+      "named": true
+    },
+    {
+      "file": "storage-accounts.json",
+      "kind": "storage-accounts",
+      "types": [
+        "microsoft.storage/storageaccounts"
+      ],
+      "named": true
+    },
+    {
+      "file": "sql-servers.json",
+      "kind": "sql-servers",
+      "types": [
+        "microsoft.sql/servers",
+        "microsoft.sql/managedinstances"
+      ],
+      "named": true
+    },
+    {
+      "file": "role-assignments.json",
+      "kind": "role-assignments"
+    },
+    {
+      "file": "role-names.json",
+      "kind": "role-names"
+    }
+  ]
+}

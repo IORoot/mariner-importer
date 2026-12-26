@@ -1,0 +1,11 @@
+{
+  "count": 1,
+  "data": [
+    {
+      "id": "/providers/Microsoft.Authorization/roleDefinitions/22222222-2222-2222-2222-222222222222",
+      "roleName": "Storage Blob Data Contributor"
+    }
+  ],
+  "skip_token": null,
+  "total_records": 1
+}

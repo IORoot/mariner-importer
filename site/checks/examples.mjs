@@ -23,7 +23,8 @@ const play = async ({ folder, steps }) => {
         out.set(`${step.name}.sh`, `${line.length > 66 ? line.replace(/ (?=--?[a-z])/g, ' \\\n  ') : line}\n`);
         out.set(`${step.name}.txt`, stderr);
         const file = step.args[step.args.indexOf('-o') + 1];
-        out.set(`${step.name}.mariner`, step.args.includes('-o') ? await readFile(join(at, file), 'utf8') : stdout);
+        // `--commands --dry-run` prints a script, not a diagram.
+        out.set(`${step.name}.${step.args.includes('--commands') ? 'script' : 'mariner'}`, step.args.includes('-o') ? await readFile(join(at, file), 'utf8') : stdout);
         if (step.name === 'tutorial-1') out.set(`${step.name}.json`, await readFile(join(at, `${file}.import.json`), 'utf8'));
       } else if (step.changes) {
         let text = await readFile(join(at, step.file), 'utf8');
@@ -49,12 +50,12 @@ const site = 'https://ioroot.github.io/mariner-docs/syntax/entity-types';
 const row = (type, names) => `| [\`${type}\`](${site}#${type}) | ${names.map((name) => `\`${name}\``).join(', ')} |`;
 
 const tables = () => {
-  const azure = 'terraform/azure/types.ts';
+  const azure = 'azure/types.ts';
   const platforms = Object.entries(table(azure, 'PLATFORMS')).map(([name, type]) => row(type, [name]));
   const objects = Object.entries(table(azure, 'OBJECTS')).map(([type, names]) =>
     row(`azure-${type}`, names.split(' ').map((name) => `azurerm_${name}`)));
   out.set('azure-types.md', `| Mariner type | Terraform resources |\n|---|---|\n${[...platforms, ...objects].join('\n')}\n`);
-  const modules = Object.entries(table(azure, 'VERIFIED_MODULES'))
+  const modules = Object.entries(table('terraform/azure/types.ts', 'VERIFIED_MODULES'))
     .filter(([name]) => !name.includes('/'))
     .map(([name, type]) => `| \`avm-res-${name}\` | \`azurerm_${type}\` |`);
   out.set('azure-modules.md', `| Module | Drawn as |\n|---|---|\n${modules.join('\n')}\n`);

@@ -1,0 +1,28 @@
+{
+  "count": 3,
+  "data": [
+    {
+      "id": "/subscriptions/aaaaaaaa-0000-0000-0000-000000000001/resourceGroups/rg-network",
+      "name": "rg-network",
+      "type": "microsoft.resources/subscriptions/resourcegroups",
+      "location": "uksouth",
+      "subscriptionId": "aaaaaaaa-0000-0000-0000-000000000001"
+    },
+    {
+      "id": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourceGroups/RG-Spoke",
+      "name": "RG-Spoke",
+      "type": "microsoft.resources/subscriptions/resourcegroups",
+      "location": "uksouth",
+      "subscriptionId": "bbbbbbbb-0000-0000-0000-000000000002"
+    },
+    {
+      "id": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourceGroups/rg-shop",
+      "name": "rg-shop",
+      "type": "microsoft.resources/subscriptions/resourcegroups",
+      "location": "uksouth",
+      "subscriptionId": "bbbbbbbb-0000-0000-0000-000000000002"
+    }
+  ],
+  "skip_token": null,
+  "total_records": 3
+}

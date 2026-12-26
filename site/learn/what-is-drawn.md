@@ -22,6 +22,8 @@ These parts are **plumbing**. Plumbing isn't drawn, but it is read. The interfac
 
 [`--all`](/reference/command#all) draws it, for when you want to see everything.
 
+What is [read from a running Azure](/importers/azure#drawn) is different: plumbing that belongs to one thing, such as a virtual machine's network interface, is drawn beside it.
+
 ## Links and their direction {#links}
 
 Infrastructure code rarely says "A calls B". It says it sideways: a setting called `DATABASE_HOST` with the name of a server in it. The importer reads settings for names it knows, and draws a link for each one it finds.
@@ -44,9 +46,9 @@ The importer leaves out these kinds:
 
 | Kind | Import type | What it is |
 |---|---|---|
-| permission links | `terraform` | a role assignment or access policy |
-| security group links | `terraform` | a network security group and what it guards |
-| private DNS links | `terraform` | a private DNS zone, and the networks and services that use it |
+| permission links | `terraform`, `azure` | a role assignment or access policy |
+| security group links | `terraform` | a network security group and what it guards. `azure` [draws them](/importers/azure#guards) |
+| private DNS links | `terraform`, `azure` | a private DNS zone, and the networks and services that use it |
 | telemetry links | `compose`, `kubernetes` | a setting that says where to send traces, metrics or errors |
 
 The summary counts them. If two things are also joined for another reason, that link is drawn. [`--all-links`](/reference/command#all-links) draws them all.

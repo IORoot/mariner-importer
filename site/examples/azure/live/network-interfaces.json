@@ -1,0 +1,49 @@
+{
+  "count": 2,
+  "data": [
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-shop/providers/Microsoft.Network/networkInterfaces/nic-web-1",
+      "name": "nic-web-1",
+      "type": "microsoft.network/networkinterfaces",
+      "kind": "",
+      "location": "uksouth",
+      "resourceGroup": "rg-shop",
+      "subscriptionId": "00000000-0000-0000-0000-000000000001",
+      "ipConfigurations": [
+        {
+          "properties": {
+            "primary": true,
+            "subnet": {
+              "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-shop/subnets/web"
+            }
+          }
+        }
+      ],
+      "securityGroup": null,
+      "virtualMachine": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-shop/providers/Microsoft.Compute/virtualMachines/vm-web-1"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-shop/providers/Microsoft.Network/networkInterfaces/nic-web-2",
+      "name": "nic-web-2",
+      "type": "microsoft.network/networkinterfaces",
+      "kind": "",
+      "location": "uksouth",
+      "resourceGroup": "rg-shop",
+      "subscriptionId": "00000000-0000-0000-0000-000000000001",
+      "ipConfigurations": [
+        {
+          "properties": {
+            "primary": true,
+            "subnet": {
+              "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-shop/subnets/web"
+            }
+          }
+        }
+      ],
+      "securityGroup": null,
+      "virtualMachine": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-shop/providers/Microsoft.Compute/virtualMachines/vm-web-2"
+    }
+  ],
+  "skip_token": null,
+  "total_records": 2
+}

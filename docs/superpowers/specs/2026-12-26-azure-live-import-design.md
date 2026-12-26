@@ -1,6 +1,8 @@
 # Live Azure import
 
-Status: ready-for-agent, designed 2026-12-26, not built
+Status: ready-for-agent, designed 2026-12-26, built
+
+`2026-12-26-azure-readable-layout-design.md` replaces the grid, the folding of VM parts and the hiding of NSG Links described here.
 
 Adds an import type that draws what is running in Azure, from the results of commands the user runs. The importer gives the commands and reads the files. It never runs `az` or contacts Azure. `2026-12-23-mariner-importer-design.md` still holds for everything not said here. Terms are those of Mariner's `GLOSSARY.md`.
 
@@ -232,4 +234,4 @@ Still to prove:
 1. That `AZURE_EXTENSION_USE_DYNAMIC_INSTALL=no` stops the extension being installed. It was installed by hand first, so this wasn't exercised.
 2. That `commands.sh` runs as written in Azure Cloud Shell, if it wasn't what was used.
 3. That a skip token fetches the next page. No query had more than 1,000 rows.
-4. That role assignments give the identity, scope and role needed to match them, and can be limited to apps and services. Their commands aren't written yet.
+4. That role assignments give the identity, scope and role needed to match them, and can be limited to apps and services. Their commands are written, and tested only against invented results.

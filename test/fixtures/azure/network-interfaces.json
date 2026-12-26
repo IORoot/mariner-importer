@@ -1,0 +1,29 @@
+{
+  "count": 1,
+  "data": [
+    {
+      "id": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourceGroups/rg-shop/providers/Microsoft.Network/networkInterfaces/nic-web",
+      "name": "nic-web",
+      "type": "microsoft.network/networkinterfaces",
+      "kind": "",
+      "location": "uksouth",
+      "resourceGroup": "rg-shop",
+      "subscriptionId": "bbbbbbbb-0000-0000-0000-000000000002",
+      "ipConfigurations": [
+        {
+          "properties": {
+            "primary": true,
+            "subnet": {
+              "id": "/SUBSCRIPTIONS/BBBBBBBB-0000-0000-0000-000000000002/RESOURCEGROUPS/RG-SPOKE/PROVIDERS/MICROSOFT.NETWORK/VIRTUALNETWORKS/VNET-SHOP/SUBNETS/WEB",
+              "resourceGroup": "RG-SPOKE"
+            }
+          }
+        }
+      ],
+      "securityGroup": null,
+      "virtualMachine": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourceGroups/rg-shop/providers/Microsoft.Compute/virtualMachines/vm-web"
+    }
+  ],
+  "skip_token": null,
+  "total_records": 1
+}

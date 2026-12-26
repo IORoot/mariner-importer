@@ -4,8 +4,8 @@ What each message means, and what to do. Words in *italics* stand for your own n
 
 ## About the command
 
-**"*helm*" can't be imported. "terraform", "compose" and "kubernetes" can.**\
-The first word has to be one of the three. Charts and overlays are imported with `kubernetes`.
+**"*helm*" can't be imported. "terraform", "compose", "kubernetes" and "azure" can.**\
+The first word has to be one of the four. Charts and overlays are imported with `kubernetes`.
 
 **--*values* is only for *kubernetes*.**\
 The option belongs to [another import type](/reference/command#all-options).
@@ -25,7 +25,7 @@ You gave one Compose file to import. Those options are for a folder.
 **--values and --set are for Helm charts, and there is none here.**\
 The folder has manifests or overlays, but no `Chart.yaml`. Check the folder.
 
-## About Azure commands
+## About Azure commands {#azure}
 
 **"*type*" isn't a type. Give Azure's name, such as microsoft.compute/virtualmachines, or one of: *names*.**\
 The value given to [`--types`](/reference/command#types) is neither a short name nor an Azure type.
@@ -33,20 +33,90 @@ The value given to [`--types`](/reference/command#types) is neither a short name
 **"*value*" isn't a subscription id. It looks like 00000000-0000-0000-0000-000000000000: names can't be looked up.**\
 [`--subscription`](/reference/command#subscription) takes the id, which `az account list` shows.
 
+**--group-by takes network or resource-group, not "*value*".**\
+See [`--group-by`](/reference/command#group-by).
+
 **"*name*" can't be the name of a resource group.**\
 Azure allows letters, numbers, `_`, `-`, `.` and brackets, and no `.` at the end.
 
 ***folder* already holds *files*. Give another folder, or --force to replace them.**\
 There are results there from an earlier run, or a `commands.sh` that the importer didn't write.
 
-**azure needs --commands \<folder\>.**\
-Writing the commands is all `azure` does so far.
+**azure needs a folder of results, or --commands \<folder\>.**\
+Give one of the two: see [Azure](/importers/azure#draw).
 
-**Drawing a folder of Azure results isn't built yet. --commands \<folder\> is.**\
-Give [`--commands`](/reference/command#commands) instead of a folder to read.
+**Give azure a folder of results or --commands, not both.**\
+Writing the commands and drawing their results are two runs, with the commands run between them.
 
 **--*option* doesn't apply to --commands.**\
-`--output`, `--root`, `--all` and `--all-links` are about diagrams, and none is drawn.
+`--output`, `--root`, `--all`, `--all-links`, `--partial` and `--group-by` are about diagrams, and none is drawn.
+
+## About Azure results
+
+**There is no folder at *path*.**\
+The path is wrong, or is a file.
+
+**There are no results in *folder*. Run sh *folder*/commands.sh where az is logged in, then import the folder.**\
+None of the result files is there, or none holds results.
+
+**There is more to fetch after *files*, so nothing was drawn. *script* now has only the commands for the rest. Run sh *script* where az is logged in, then import the folder again. Or draw what there is with --partial.**\
+Azure gives at most 1,000 things at a time. See [Results that come in pages](/importers/azure#pages).
+
+**There is more to fetch after *files*, so nothing was drawn. Without --dry-run, *script* is rewritten with the commands for the rest.**\
+[`--dry-run`](/reference/command#dry-run) writes nothing, so the commands weren't rewritten.
+
+**There is more to fetch after *files*, so nothing was drawn. *script* is one the importer didn't write, so it was left. Move it away.**\
+Move that `commands.sh` elsewhere and import again.
+
+***file* says there is more, but its skip token isn't one Azure would give. Write the commands again with --commands and --force, or draw what there is with --partial.**\
+The token goes into a script that you run, so anything unusual is refused. The file has been damaged or changed.
+
+**There is more to fetch, but plan.json doesn't say what was asked for. Write the commands again with --commands, or draw what there is with --partial.**\
+The rest is asked for with the same question as the first page, which `plan.json` records.
+
+**plan.json doesn't fit *file*. Write the commands again with --commands and --force.**\
+`plan.json` has been changed, or isn't the one these results came from.
+
+**Nothing in the results is of the type "*type*". There are: *types*.**\
+The value given to [`--types`](/reference/command#types) is a type, but the folder has none of it. The message lists what there is. If it should be there, check that its [command](/reference/command#commands) was run.
+
+**Nothing in the results is in the resource group "*name*". There are: *groups*.**\
+The same, for [`--resource-group`](/reference/command#resource-group).
+
+**Nothing in the results is in the subscription "*id*". There are: *subscriptions*.**\
+The same, for [`--subscription`](/reference/command#subscription), which takes the id and not the name.
+
+**Nothing in the results matches all of those together. The types are: *types*. The resource groups are: *groups*.**\
+Each thing asked for is there, but none of them is all of it at once. See [Draw part of it](/importers/azure#part).
+
+**The list was left, so nothing was drawn.**\
+Ctrl-C or Ctrl-D at the [list of types and resource groups](/importers/azure#part).
+
+**--root doesn't apply to azure.**\
+The folder of results is read as a whole.
+
+### Warnings {#azure-warnings}
+
+***virtual-machines.json* is missing, so it wasn't read. Run its command again.**\
+Also said of a file that is empty, isn't JSON, can't be opened or doesn't hold results. See [Results that are missing](/importers/azure#missing).
+
+***virtual-machines.json* has more, but no skip token to fetch it with. What it holds is drawn, and nothing is removed because of it. Run its command again.**\
+Said with [`--partial`](/reference/command#partial), of a file whose skip token isn't one Azure would give.
+
+***virtual-machines.json* doesn't hold every result. What it holds is drawn, and nothing is removed because of it. Run its command again.**\
+Azure cut the result short without saying how to get the rest.
+
+**network-security-groups.json holds no rules, as its command didn't ask for them then. Write the commands again with --commands and --force, and run those for network-security-groups.json and public-ip-addresses.json.**\
+The commands were written before [rules](/importers/azure#rules) were asked for. The groups are drawn without them.
+
+**The results hold no rules for your web application firewall policies, as they weren't asked for then. Write the commands again with --commands and --force, and run the one for waf-policies.json.**\
+The commands were written before [their rules](/importers/azure#waf) were asked for. The policies are drawn without them.
+
+**plan.json doesn't say what was asked for, so an update removes nothing.**\
+The file that [`--commands`](/reference/command#commands) wrote beside the script is missing or damaged. Put it back, or write the commands again.
+
+***12* kept as they were, as they weren't read.**\
+Part of the summary of an update. See [Import again](/importers/azure#again).
 
 ## About the diagram
 
