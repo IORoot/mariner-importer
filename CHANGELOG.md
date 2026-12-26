@@ -11,6 +11,7 @@ Built with Mariner.js 0.5.4.
 - Joins what is drawn from Azure with links, such as peerings, back ends, private endpoints and disks, and ends each summary with what the commands can't show.
 - Updates an Azure diagram, keeping your changes. Only what has really gone from Azure is removed, not what wasn't read, and nothing already there moves.
 - Shows which Azure apps and virtual machines may use which services, from their role assignments, with `--all-links`.
+- Draws part of an Azure folder, with `--types`, `--resource-group` and `--subscription` or by unticking from a list, and draws a fitting chosen by name.
 
 ### Bug fixes
 

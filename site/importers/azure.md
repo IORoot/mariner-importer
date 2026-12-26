@@ -16,6 +16,31 @@ mariner-import azure ./azure -o live.mariner
 
 The folder can be made on one machine, run on another, such as Azure Cloud Shell, and copied back. Keep it out of a repository: it holds names, ids and network details. The [import record](/learn/keeping-up-to-date#import-record) holds resource ids too, which include subscription ids.
 
+## Draw part of it {#part}
+
+A folder can be drawn in part. At a terminal, the importer lists the types and resource groups in the results, each with how many it has, all ticked:
+
+```txt
+Types
+  1 [x] microsoft.compute/virtualmachines (2)
+  2 [x] microsoft.storage/storageaccounts (3)
+Resource groups
+  3 [x] rg-shop (5)
+Numbers to untick or tick, or Enter to draw:
+```
+
+Give the numbers to untick, or to tick again, then press Enter on an empty line. Ctrl-C or Ctrl-D leaves without drawing. Without a terminal, as in CI, everything is drawn and nothing is asked.
+
+To say it instead, and be asked nothing, give [`--types`](/reference/command#types), [`--resource-group`](/reference/command#resource-group) or [`--subscription`](/reference/command#subscription):
+
+```sh
+mariner-import azure ./azure --types vm,nsg --resource-group shop-rg -o live.mariner
+```
+
+What isn't chosen still places what is, so a virtual machine stays in its subnet. Choosing a fitting by name draws it: `--types nic`, or `--types microsoft.network/publicipaddresses`.
+
+Choosing fewer parts than last time [removes nothing](#again) from a diagram. It is not remembered, so give the options again, or untick the same, to leave the same things out of what is new.
+
 ## Import again {#again}
 
 ```sh
@@ -29,12 +54,12 @@ mariner-import azure ./azure -o live.mariner
 **Only what has really gone is removed.** Something leaves the diagram if a command that finished would have returned it, and didn't. So it stays if:
 
 - its command was skipped, or its file is missing, empty or broken
-- the commands were written for other types, resource groups or subscriptions
+- the commands were written for other types, resource groups or subscriptions, or the import [chose only part](#part) of the results
 - nothing at all came back from its subscription, as happens with the wrong login. So an emptied subscription stays until you delete it from the diagram
 - it is a group, network or subnet that something staying stands in
 - there is no `plan.json`, which says what was asked for. Then nothing is removed
 
-The summary counts what was kept for not being read. A link is only removed or changed by an import of everything: all the commands, not narrowed, each one finished. Otherwise it goes only if one of its ends does.
+The summary counts what was kept for not being read. A link is only removed or changed by an import of everything: all the commands, not narrowed, each one finished, with nothing left out of the results. Otherwise it goes only if one of its ends does.
 
 **Nothing moves.** A node stays where it is, even if Azure now has it elsewhere, unless the platform it was on has gone. A virtual machine first drawn without its network interface stays in its resource group. To draw it where it now is, delete the node, [bring it back](/learn/keeping-up-to-date#deleting) and import again.
 
@@ -55,7 +80,7 @@ Azure leaves out what you have no permission to read, without saying so, which l
 | anything else | in its resource group |
 | a type Mariner [has no drawing for](/reference/azure-types) | a rectangle with its name and type, counted in the summary |
 
-Fittings such as network interfaces, public IPs, route tables and extensions are counted under *Not drawn*. So is a resource group with nothing drawn in it.
+Fittings such as network interfaces, public IPs, route tables and extensions are counted under *Not drawn*, unless [chosen by name](#part). So is a resource group with nothing drawn in it.
 
 ## Links {#links}
 
@@ -90,7 +115,7 @@ Two of the commands read role assignments, and the names of the roles. With [`--
 
 ## Hidden links {#all-links}
 
-Permission links, those of [roles](#roles), network security group links and private DNS links are [hidden and counted](/learn/what-is-drawn#hidden-links). [`--all-links`](/reference/command#all-links) draws them. So does choosing `nsg` by name, with `--types` on [`--commands`](/reference/command#types), for those of security groups.
+Permission links, those of [roles](#roles), network security group links and private DNS links are [hidden and counted](/learn/what-is-drawn#hidden-links). [`--all-links`](/reference/command#all-links) draws them. So does choosing `nsg` by name, with [`--types`](/reference/command#types), for those of security groups.
 
 ## What the commands can't show {#cant-show}
 
@@ -116,5 +141,4 @@ Azure gives at most 1,000 things at a time. If a file says there are more, the i
 
 ## Limits {#limits}
 
-- `--types`, `--resource-group` and `--subscription` narrow the commands, not a folder of results.
 - What you have no permission to read is left out by Azure, without saying so.

@@ -41,7 +41,7 @@ const graph = (lines: readonly string[], subscriptions: readonly string[], file:
   ].join("\n");
 
 /** The chosen kinds, each with the types asked of it, and the chosen types that are no kind's. */
-const choose = (types: readonly string[]) => {
+export const choose = (types: readonly string[]) => {
   const chosen = new Map<AzureKind, Set<string>>();
   const others = new Set<string>();
   const take = (kind: AzureKind, wanted: readonly string[]) =>
@@ -288,6 +288,8 @@ export const azureCommands = (
   const plan = {
     version: 1,
     ...(options.subscriptions?.length && { subscriptions: options.subscriptions }),
+    // A fitting named here is drawn.
+    ...(options.types?.length && { types: options.types }),
     results: commands.map(({ file, asked }) => ({ file, ...asked })),
   };
   return {

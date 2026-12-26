@@ -59,8 +59,20 @@ None of the result files is there, or none holds results.
 ***files* stopped before the last result, and fetching the rest isn't built yet. Ask for less, with --commands and --types or --resource-group, and run the commands again.**\
 Azure gives at most 1,000 things at a time.
 
-**--*types* only narrows --commands so far: it can't yet narrow a folder of results.**\
-Write the commands again with the option, and run them.
+**Nothing in the results is of the type "*type*". There are: *types*.**\
+The value given to [`--types`](/reference/command#types) is a type, but the folder has none of it. The message lists what there is. If it should be there, check that its [command](/reference/command#commands) was run.
+
+**Nothing in the results is in the resource group "*name*". There are: *groups*.**\
+The same, for [`--resource-group`](/reference/command#resource-group).
+
+**Nothing in the results is in the subscription "*id*". There are: *subscriptions*.**\
+The same, for [`--subscription`](/reference/command#subscription), which takes the id and not the name.
+
+**Nothing in the results matches all of those together. The types are: *types*. The resource groups are: *groups*.**\
+Each thing asked for is there, but none of them is all of it at once. See [Draw part of it](/importers/azure#part).
+
+**The list was left, so nothing was drawn.**\
+Ctrl-C or Ctrl-D at the [list of types and resource groups](/importers/azure#part).
 
 **--root doesn't apply to azure.**\
 The folder of results is read as a whole.
