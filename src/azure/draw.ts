@@ -260,12 +260,14 @@ export const drawAzure = (
   const placed: (readonly [string, string])[] = [];
   const home = (key: string, armType: string, row: Row): string | undefined => {
     const found = [...new Set(subnetsOf(key))];
+    // Beside the networks, not in them: a group guards, it doesn't stand anywhere.
+    if (armType === NSG) return groupOf(row);
     if (armType === NAT_GATEWAY && !isByGroup) {
       // It serves subnets rather than standing in one.
       const served = new Set(found.flatMap((subnet) => networkOf.get(subnet)?.() ?? []));
       return served.size === 1 ? [...served][0] : groupOf(row);
     }
-    const isShared = found.length > 1 && (armType === NSG || armType === ROUTE_TABLE);
+    const isShared = found.length > 1 && armType === ROUTE_TABLE;
     const subnet = isShared ? undefined : found.find((one) => subnets.has(one));
     if (subnet && !isByGroup) return subnets.get(subnet)!();
     if (subnet) placed.push([key, subnets.get(subnet)!()]);
@@ -280,7 +282,8 @@ export const drawAzure = (
   for (const [key, { row, armType }] of things) {
     const machine = armType === INTERFACE ? keyOf(row.virtualMachine) : undefined;
     if (machine) owners.set(key, machine);
-    for (const one of asRows(row.networkInterfaces)) if (idOf(one)) owners.set(idOf(one)!, key);
+    // A security group lists the interfaces it guards, which makes them no part of it.
+    if (armType !== NSG) for (const one of asRows(row.networkInterfaces)) if (idOf(one)) owners.set(idOf(one)!, key);
   }
 
   /** What each thing that may be a Part belongs to. */
@@ -393,7 +396,6 @@ export const drawAzure = (
   /** Links left out, and what they are, by what they join. */
   const hidden = new Map<string, string>();
   const showAll = all || allLinks;
-  const showGroups = showAll || rows.some(({ row, isNamed }) => isNamed && keyOf(row.type) === NSG);
   const isWithin = (inner: string, outer: string) => {
     for (let at = nodes.get(inner)?.parent; at; at = nodes.get(at)?.parent) if (at === outer) return true;
     return false;
@@ -418,11 +420,9 @@ export const drawAzure = (
       ? ""
       : isPermission && !showAll
         ? "permission links"
-        : isOf(NSG) && !showGroups
-          ? "security group links"
-          : isOf(PRIVATE_ZONE) && !showAll
-            ? "private DNS links"
-            : "";
+        : isOf(PRIVATE_ZONE) && !showAll
+          ? "private DNS links"
+          : "";
     if (detail) {
       hidden.set(pair, detail);
       return;
@@ -440,7 +440,7 @@ export const drawAzure = (
       to: ends[1]!,
       operator: drawn,
       ...(label && { label }),
-      ...(meaning && { meaning }),
+      ...(isOf(NSG) ? { meaning: "guards" } : meaning && { meaning }),
     });
   };
   /** Both ends are looked up, so that each one that wasn't read is counted. */
@@ -451,6 +451,21 @@ export const drawAzure = (
 
   for (const [from, to] of placed) link(from, to, "---", undefined, false, true);
   for (const [part, of] of parts) for (const owner of of) link(owner, part, undefined, undefined, false, false, "part");
+  // A group on a subnet guards each machine in it, and is joined to the subnet only if it has none.
+  const covered = new Set<string>();
+  const machines = [...owners].flatMap(([card, owner]) => {
+    if (things.get(owner)?.armType !== MACHINE || !nodes.has(owner)) return [];
+    return subnetsOf(card).map((subnet) => [subnet, owner] as const);
+  });
+  for (const [key, { row, armType }] of things) {
+    if (armType !== NSG || !nodes.has(key)) continue;
+    for (const subnet of asRows(row.subnets).flatMap((one) => keyOf(one.id) ?? [])) {
+      const inside = machines.filter(([one]) => one === subnet);
+      for (const [, machine] of inside) link(key, machine, "---");
+      if (inside.length) covered.add(`${key} ${subnet}`);
+      else subnets.get(subnet)?.();
+    }
+  }
   for (const [key, { row, armType }] of things) {
     if (armType === NETWORK)
       for (const one of asRows(row.peerings)) join(key, idOf(properties(one).remoteVirtualNetwork), "<-->", "Peering");
@@ -470,7 +485,8 @@ export const drawAzure = (
     const { id: _own, ids, rules: _rules, ...held } = row;
     // A subnet among the ids found inside is one that is let in, by a firewall rule: no join.
     const found = [...idsIn(held), ...idsIn(ids).filter((id) => !id.includes("/subnets/"))];
-    for (const id of found) join(key, id);
+    // An update is told of the subnet too, so that a Link to it stays when a machine arrives.
+    for (const id of found) if (everyEnd || !covered.has(`${key} ${id}`)) join(key, id);
   }
   /** The things that hold each identity, by its id. One shared by several is held by each. */
   const holders = new Map<string, string[]>();

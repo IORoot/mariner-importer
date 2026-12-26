@@ -64,7 +64,7 @@ The results here are invented: a shop with two virtual machines behind a load ba
 
 <<< @/examples/out/azure.sh
 
-<Diagram name="azure" label="A shop in one subscription: a network with two virtual machines, a load balancer and a security group in one subnet, a private endpoint and a function app in two others, and a resource group holding a SQL server and a storage account" />
+<Diagram name="azure" label="A shop in one subscription: a network with two virtual machines, a load balancer in one subnet, a security group joined to the machines in it, a private endpoint and a function app in two others, and a resource group holding a SQL server and a storage account" />
 
 ::: details What it says
 <<< @/examples/out/azure.txt
@@ -185,7 +185,8 @@ Azure leaves out what you have no permission to read, without saying so, which l
 | a virtual machine, scale set, gateway, load balancer, private endpoint or app with VNet integration | an object in its subnet, even if that is in another resource group. A virtual machine is found there through its network interface |
 | a bastion, firewall, AKS cluster, container app environment, API Management service, Redis cache, SQL managed instance or PostgreSQL flexible server | an object in its subnet, if it names one |
 | a bastion that names only its virtual network, as the developer one does | in that network |
-| a network security group or route table on one subnet | in that subnet. On several, or none, in its resource group |
+| a network security group | in its resource group, [joined to what it guards](#guards) |
+| a route table on one subnet | in that subnet. On several, or none, in its resource group |
 | a NAT gateway | in its virtual network. If its subnets are in none or several, in its resource group |
 | anything else | in its resource group |
 | a type Mariner [has no drawing for](/reference/azure-types) | a rectangle with its name and type, counted in the summary |
@@ -213,7 +214,7 @@ A new diagram is arranged by the importer:
 - Each virtual machine has a row: the machine, then, outside the network, its network interface, public IP, disks and extensions. The parts of other things are level with them too.
 - One line runs below the row, with a fork up to each part, instead of a link to each running side by side. It is made of one link to each part, and those links are blue. A link to a part that isn't level, or to the second owner of a shared one, is routed by Mariner.
 - A part in another resource group from its owner stays in its own group, as near as it can be.
-- In a resource group, security groups are stacked on the left of the networks.
+- In a resource group, security groups stand on the left of the networks, each level with the first thing it guards. Those level with each other stand side by side.
 - Everything else stands in rows below, one row for each type, the types in the order of the alphabet.
 - Subscriptions stand side by side.
 
@@ -228,6 +229,10 @@ The diagram shows which ports are open.
 :::
 
 Results made before rules were asked for draw none, and the summary says so. Write the commands again with `--commands` and [`--force`](/reference/command#force), and run them. Until then, an update keeps the rules already drawn.
+
+### What a group guards {#guards}
+
+Each security group has a grey line of its own, with a fork to every virtual machine it guards, whether it is attached to the machine's network interface or to its subnet. A group on a subnet with no virtual machine in it is joined to the subnet instead. As for the parts, the line is made of one link to each, and only a new diagram routes them.
 
 ## Links {#links}
 
@@ -263,7 +268,7 @@ Two of the commands read role assignments, and the names of the roles. With [`--
 
 ## Hidden links {#all-links}
 
-Permission links, those of [roles](#roles), network security group links and private DNS links are [hidden and counted](/learn/what-is-drawn#hidden-links). [`--all-links`](/reference/command#all-links) draws them. So does choosing `nsg` by name, with [`--types`](/reference/command#types), for those of security groups.
+Permission links, those of [roles](#roles), and private DNS links are [hidden and counted](/learn/what-is-drawn#hidden-links). [`--all-links`](/reference/command#all-links) draws them.
 
 ## What the commands can't show {#cant-show}
 

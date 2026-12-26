@@ -79,11 +79,11 @@ const seen = async (source: string) => {
     joined: links.map((link) => [label.get(link.from ?? ""), label.get(link.to ?? "")].join(" to ")).sort(),
   };
 };
-const inNetworks = { "vm-a": "web", "nsg-web": "web", endpoint: "data", store: "rg-shop", web: "net" };
+const inNetworks = { "vm-a": "web", "nsg-web": "rg-shop", endpoint: "data", store: "rg-shop", web: "net" };
 const inGroups = { "vm-a": "rg-shop", "nsg-web": "rg-shop", endpoint: "rg-shop", store: "rg-shop", web: "net" };
 // The interface is a Part of the VM however things are grouped.
 const part = "vm-a to nic-a";
-const joins = ["endpoint to data", "nsg-web to web", part, "vm-a to web"];
+const joins = ["endpoint to data", "nsg-web to vm-a", part, "vm-a to web"];
 
 test("everything but subnets stands in its resource group, joined to its subnet", async () => {
   const { standing, joined } = await seen((await draw(byGroup)).source);
@@ -93,7 +93,7 @@ test("everything but subnets stands in its resource group, joined to its subnet"
 
 test("network is the default", async () => {
   const made = await draw();
-  expect(await seen(made.source)).toMatchObject({ standing: inNetworks, joined: [part] });
+  expect(await seen(made.source)).toMatchObject({ standing: inNetworks, joined: ["nsg-web to vm-a", part] });
   expect((await draw(byNetwork)).source).toBe(made.source);
 });
 
@@ -106,7 +106,7 @@ test("an update without the option uses the choice the record remembers", async 
 
 test.each([
   ["resource groups", byNetwork, byGroup, inGroups, joins],
-  ["networks", byGroup, byNetwork, inNetworks, [part]],
+  ["networks", byGroup, byNetwork, inNetworks, ["nsg-web to vm-a", part]],
 ])("changing to %s moves things to match, and keeps what the author did", async (_, from, to, standing, joined) => {
   const made = await draw(from);
   const source = made.source.replace('"store"', '"Our files"').concat('rectangle mine "Mine"\n');
@@ -149,7 +149,7 @@ test("a change of grouping removes nothing that wasn't read, nor loses where it 
   const grouped = await draw(byGroup);
   const back = await seen((await draw(byNetwork, grouped, unread)).source);
   expect(back.standing).toMatchObject({ "vm-a": "rg-shop", store: "rg-shop", endpoint: "data" });
-  expect(back.joined).toEqual([part, "vm-a to web"]);
+  expect(back.joined).toEqual(["nsg-web to vm-a", "nsg-web to web", part, "vm-a to web"]);
 });
 
 test("--group-by takes network or resource-group, and only for azure", async () => {

@@ -352,7 +352,7 @@ test.each([
   await azure(files());
   const made = await importAzure(at, options);
   const source = made.source.replace(
-    /^(\S+ (?:---|-->) \S+)( \[id: link-.*(?:guard|shop-internal).*)$/m,
+    /^(\S+ (?:---|-->) \S+)( \[.*id: link-.*(?:guard|shop-internal).*)$/m,
     "$1 : mine$2",
   );
   expect(source).toContain(": mine");

@@ -42,7 +42,7 @@ test("subscriptions, groups, networks and subnets, with each thing where it is",
     apps: "vnet-shop",
     // Its resource group isn't the network's.
     "vm-web": "web",
-    "nsg-web": "web",
+    "nsg-web": "RG-Spoke",
     "nsg-shared": "RG-Spoke",
     "nsg-unused": "RG-Spoke",
     "rg-shop": "Shop production",
@@ -62,12 +62,7 @@ test("subscriptions, groups, networks and subnets, with each thing where it is",
       ["microsoft.network/networkinterfaces", 1],
     ]),
   );
-  expect(notes.leftOut).toEqual(
-    new Map([
-      // One NSG on two subnets, joined to both. One on the subnet it stands in needs no Link.
-      ["security group links", 2],
-    ]),
-  );
+  expect(notes.leftOut).toEqual(new Map());
   expect(notes.warnings).toEqual([]);
 });
 
@@ -219,7 +214,7 @@ test("the command does what the library does", async () => {
   const output = join(at, "live.mariner");
   expect(await run(["azure", FIXTURE, "-o", output])).toBe(0);
   expect(await readFile(output, "utf8")).toBe((await importInfrastructure(await readAzure(FIXTURE))).source);
-  expect(said.join()).toContain("Not drawn");
+  expect(said.join()).toContain("Drawn as plain");
   expect(await run(["azure", FIXTURE, "-o", output])).toBe(0);
   expect(said.join()).toContain("Nothing has changed");
   expect(await run(["azure", FIXTURE, "-o", output, "--force"])).toBe(0);
@@ -406,7 +401,7 @@ test("an application security group is joined to its members, and ids of what wa
   expect(notes.leftOut.get("ids of things that weren't read")).toBe(2);
 });
 
-test("security group and private DNS links are counted, unless asked for", async () => {
+test("private DNS links are counted unless asked for, and security group links are drawn", async () => {
   const zone = "Network/privateDnsZones";
   await results({
     "virtual-networks": [network("net", "inside")],
@@ -432,8 +427,7 @@ test("security group and private DNS links are counted, unless asked for", async
     ],
   });
   const hidden = await importAzure(at);
-  expect(await joins(hidden.source)).toEqual(["vm --- nic"]);
-  expect(hidden.notes.leftOut.get("security group links")).toBe(1);
+  expect(await joins(hidden.source)).toEqual(["nsg --- vm", "vm --- nic"]);
   expect(hidden.notes.leftOut.get("private DNS links")).toBe(1);
   const all = ["nsg --- vm", "vm --- nic", "zone --- net"];
   expect(await joins((await importAzure(at, { allLinks: true })).source)).toEqual(all);
