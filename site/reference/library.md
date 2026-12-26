@@ -26,11 +26,17 @@ Imports a folder of [Docker Compose](/importers/docker-compose) files, or one fi
 
 Imports a folder of [manifests](/importers/kubernetes), [charts](/importers/helm) or [overlays](/importers/kustomize), or one manifest, with [`KubernetesOptions`](#KubernetesOptions). It is one [import](/learn/what-an-import-is#import). It runs `helm` for charts and `kubectl` for overlays.
 
+### `importAzure` {#importAzure}
+
+<<< @/examples/out/signature-importAzure.ts
+
+Imports a folder of results from the [Azure](/importers/azure) commands, with [`AzureOptions`](#AzureOptions). It is one [import](/learn/what-an-import-is#import). It can't update a diagram yet.
+
 ### `importInfrastructure` {#importInfrastructure}
 
 <<< @/examples/out/signature-importInfrastructure.ts
 
-Draws an [`Infrastructure`](#Infrastructure), wherever it came from. The three functions above read a folder and then call this one. Use it to draw something that no import type reads:
+Draws an [`Infrastructure`](#Infrastructure), wherever it came from. The four functions above read a folder and then call this one. Use it to draw something that no import type reads:
 
 <<< @/examples/library/own-type.ts
 
@@ -38,7 +44,7 @@ It gives:
 
 <<< @/examples/out/library-own-type.txt{mariner}
 
-[Updates](/learn/keeping-up-to-date#update) work as they do for a folder, as long as each `key` stays the same from one import to the next. `importType` has to be one of the three that exist, and only decides which diagrams it may update.
+[Updates](/learn/keeping-up-to-date#update) work as they do for a folder, as long as each `key` stays the same from one import to the next. `importType` has to be one of those that exist, and only decides which diagrams it may update.
 
 ## Azure commands
 
@@ -46,7 +52,7 @@ It gives:
 
 <<< @/examples/out/signature-azureCommands.ts
 
-The script that [`--commands`](/reference/command#commands) writes, its plan, and the names of the files that running it leaves, with [`AzureCommandOptions`](#AzureCommandOptions). It writes and runs nothing. It is not an [import](/learn/what-an-import-is#import): nothing is drawn yet.
+The script that [`--commands`](/reference/command#commands) writes, its plan, and the names of the files that running it leaves, with [`AzureCommandOptions`](#AzureCommandOptions). It writes and runs nothing. It is not an [import](/learn/what-an-import-is#import): [`importAzure`](#importAzure) draws what running it leaves.
 
 ### `AzureCommandOptions` {#AzureCommandOptions}
 
@@ -63,6 +69,14 @@ It throws an [`ImportError`](#ImportError) for a value that can't be one of thes
 ## Options for importing
 
 The paths are the same as [the command's](/reference/command#every-import-type): `roots` and `files` are from the folder being imported, and `varFiles` and `valueFiles` are from the current directory.
+
+### `AzureOptions` {#AzureOptions}
+
+<<< @/examples/out/signature-AzureOptions.ts
+
+| Name | The same as |
+|---|---|
+| `all` | [`--all`](/importers/azure#all), for [plumbing](/learn/what-is-drawn#plumbing) |
 
 ### `TerraformOptions` {#TerraformOptions}
 
@@ -170,6 +184,12 @@ What is read from the code, before it is drawn.
 <<< @/examples/out/signature-readTerraform.ts
 
 Reads a folder of Terraform and stops before drawing it. Use it, or either of the next two, to change what was read before you pass it to [`importInfrastructure`](#importInfrastructure). It has already chosen [what is drawn](/learn/what-is-drawn).
+
+### `readAzure` {#readAzure}
+
+<<< @/examples/out/signature-readAzure.ts
+
+The same for a folder of Azure results. See [What is drawn](/learn/what-is-drawn) and [Azure](/importers/azure#drawn).
 
 ### `readCompose` {#readCompose}
 

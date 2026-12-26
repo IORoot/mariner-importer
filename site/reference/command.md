@@ -1,7 +1,7 @@
 # Command
 
 ```txt
-mariner-import <terraform|compose|kubernetes> <folder> [options]
+mariner-import <terraform|compose|kubernetes|azure> <folder> [options]
 mariner-import azure --commands <folder> [options]
 ```
 
@@ -16,7 +16,7 @@ Options can go anywhere after the command. Write a value after a space or an equ
 | Option | For | Repeatable |
 |---|---|---|
 | [`-o`, `--output <file>`](#output) | every import type | |
-| [`--root <folder>`](#root) | every import type | ✓ |
+| [`--root <folder>`](#root) | every import type but `azure` | ✓ |
 | [`--all-links`](#all-links) | every import type | |
 | [`--all`](#all) | every import type | |
 | [`--dry-run`](#dry-run) | every import type | |
@@ -104,7 +104,7 @@ Prints the options. The short form is `-h`.
 
 ## Azure commands {#azure}
 
-`azure` doesn't read a folder of code. It writes commands for you to run against what is in Azure. The importer never runs `az` and never contacts Azure. Drawing what the commands return isn't built yet.
+`azure` doesn't read code. It writes commands for you to run against what is in Azure, then [draws the folder of results](/importers/azure). The importer never runs `az` and never contacts Azure.
 
 ### `--commands` {#commands}
 

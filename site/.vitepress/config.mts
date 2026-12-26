@@ -65,6 +65,7 @@ export default defineConfig({
           { text: 'Kubernetes manifests', link: '/importers/kubernetes' },
           { text: 'Helm charts', link: '/importers/helm' },
           { text: 'Kustomize overlays', link: '/importers/kustomize' },
+          { text: 'Azure', link: '/importers/azure' },
         ],
       },
       {

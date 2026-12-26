@@ -104,7 +104,8 @@ const SPELLINGS: Readonly<Record<string, string>> = {
 /** `azurerm_mysql_flexible_server` as "MySQL flexible server". */
 export const productName = (type: string): string => {
   const words = type.replace(/^(azurerm|azapi)_/, "").split("_");
-  const said = words.map((word) => SPELLINGS[word] ?? word).join(" ");
+  // A word such as `constructor`, from a file that was read, is only a word.
+  const said = words.map((word) => (Object.hasOwn(SPELLINGS, word) ? SPELLINGS[word] : word)).join(" ");
   return said.charAt(0).toUpperCase() + said.slice(1);
 };
 

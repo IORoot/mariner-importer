@@ -1,4 +1,5 @@
 /** Turns infrastructure code into Mariner diagrams, and keeps them up to date. */
+import { type AzureOptions, readAzure } from "./azure/index.ts";
 import { type ComposeOptions, readCompose } from "./compose/index.ts";
 import { checkSource } from "./diagram/check.ts";
 import { type Diagram, writeDiagram, type WrittenDiagram } from "./diagram/diagram.ts";
@@ -7,6 +8,7 @@ import { type KubernetesOptions, readKubernetes } from "./kubernetes/index.ts";
 import { readTerraform, type TerraformOptions } from "./terraform/index.ts";
 
 export { type AzureCommandOptions, azureCommands } from "./azure/commands.ts";
+export { type AzureOptions, readAzure } from "./azure/index.ts";
 export { type ComposeOptions, readCompose } from "./compose/index.ts";
 export type { Changes, Diagram, WrittenDiagram } from "./diagram/diagram.ts";
 export { type ImportRecord, readRecord, writeRecord } from "./diagram/record.ts";
@@ -33,6 +35,10 @@ export const importInfrastructure = async (infrastructure: Infrastructure, exist
   if (existing && made !== importType)
     throw new ImportError(
       `The diagram was made from ${made}, so ${importType} would replace all of it. Use another file.`,
+    );
+  if (existing && importType === "azure")
+    throw new ImportError(
+      "Updating an Azure diagram isn't built yet. Write to another file, or use --force to replace this one.",
     );
   const written = writeDiagram(infrastructure, existing);
   try {
@@ -73,3 +79,7 @@ export const importKubernetes = async (
   options: KubernetesOptions = {},
   existing?: Diagram,
 ): Promise<Imported> => importInfrastructure(await readKubernetes(folder, options), existing);
+
+/** Imports a folder of results from the Azure commands. An existing diagram can't be updated yet. */
+export const importAzure = async (folder: string, options: AzureOptions = {}, existing?: Diagram): Promise<Imported> =>
+  importInfrastructure(await readAzure(folder, options), existing);

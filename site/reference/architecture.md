@@ -11,6 +11,7 @@ folder ──▶ import type ──▶ Infrastructure ──▶ diagram ──�
            terraform        nodes, links,     new, or       + import record
            compose          renames, notes    updated
            kubernetes
+           azure
 ```
 
 [`Infrastructure`](/reference/library#Infrastructure) is where the halves meet. An import type knows its own kind of code and nothing of Mariner's text. The diagram half knows Mariner's text and nothing of where the nodes came from. So a rule about Compose can't break an update, and a fix to updates reaches every import type.
@@ -20,6 +21,7 @@ folder ──▶ import type ──▶ Infrastructure ──▶ diagram ──�
 | `src/infrastructure.ts` | Says what every import type has to give |
 | `src/terraform/` | Reads Terraform without running it |
 | `src/terraform/azure/` | Decides what Azure resources look like, where they stand and what joins them |
+| `src/azure/` | Writes the commands for Azure and reads what they leave, without running them |
 | `src/compose/` | Reads Compose files as `docker compose up` would |
 | `src/kubernetes/` | Finds manifests, charts and overlays, and reads what they make |
 | `src/containers/` | Holds what Compose and Kubernetes share: images, addresses in settings, and roots |
@@ -49,7 +51,8 @@ It edits the source line by line, so comments, spacing and anything added by han
 | To | Change |
 |---|---|
 | draw another [Azure type](/reference/azure-types) | the tables in `src/azure/types.ts` |
-| change what joins two Azure resources, or which way | `src/terraform/azure/draw.ts` |
+| change what a live Azure resource stands in | `src/azure/draw.ts` |
+| change what joins two Terraform resources, or which way | `src/terraform/azure/draw.ts` |
 | recognise another [container image](/reference/container-images) | the list in `src/containers/images.ts` |
 | find a service named in a new kind of setting | `src/containers/hosts.ts` |
 | add an option | `src/cli.ts`, and the options of the import type it is for |

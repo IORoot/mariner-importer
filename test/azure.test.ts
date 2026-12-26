@@ -105,12 +105,12 @@ test.each<[AzureCommandOptions, string]>([
   expect(() => azureCommands(options)).toThrow(why);
 });
 
-test("nothing that writes them can start a program or open a connection", async () => {
+test("nothing that writes or reads them can start a program or open a connection", async () => {
   const folder = fileURLToPath(new URL("../src/azure", import.meta.url));
   for (const file of await readdir(folder)) {
     const code = await readFile(join(folder, file), "utf8");
     for (const [, from] of code.matchAll(/(?:from|import)\s*\(?\s*"([^"]+)"/g))
-      expect(from).toMatch(/^(\.\/|\.\.\/infrastructure\.ts$)/);
+      expect(from).toMatch(/^(\.\/|\.\.\/infrastructure\.ts$|node:fs\/promises$|node:path$)/);
     expect(code).not.toMatch(/\b(fetch|require|eval|WebSocket|process)\b\s*[.(]|import\s*\(/);
   }
 });
@@ -149,8 +149,8 @@ test("someone else's commands.sh is left alone", async () => {
 
 test("says what doesn't go together, and writes nothing", async () => {
   await expect(run(["azure", "--commands", at, "-o", "x.mariner"])).rejects.toThrow("--output doesn't apply");
-  await expect(run(["azure"])).rejects.toThrow("needs --commands");
-  await expect(run(["azure", at])).rejects.toThrow("isn't built yet");
+  await expect(run(["azure"])).rejects.toThrow("needs a folder of results, or --commands");
+  await expect(run(["azure", at, "--commands", at])).rejects.toThrow("not both");
   await expect(run(["compose", at, "--types", "vm"])).rejects.toThrow("--types is only for azure");
   vi.spyOn(console, "log").mockImplementation(() => {});
   expect(await run(["azure", "--commands", join(at, "no"), "--dry-run"])).toBe(0);

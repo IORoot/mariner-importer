@@ -4,8 +4,8 @@ What each message means, and what to do. Words in *italics* stand for your own n
 
 ## About the command
 
-**"*helm*" can't be imported. "terraform", "compose" and "kubernetes" can.**\
-The first word has to be one of the three. Charts and overlays are imported with `kubernetes`.
+**"*helm*" can't be imported. "terraform", "compose", "kubernetes" and "azure" can.**\
+The first word has to be one of the four. Charts and overlays are imported with `kubernetes`.
 
 **--*values* is only for *kubernetes*.**\
 The option belongs to [another import type](/reference/command#all-options).
@@ -39,14 +39,39 @@ Azure allows letters, numbers, `_`, `-`, `.` and brackets, and no `.` at the end
 ***folder* already holds *files*. Give another folder, or --force to replace them.**\
 There are results there from an earlier run, or a `commands.sh` that the importer didn't write.
 
-**azure needs --commands \<folder\>.**\
-Writing the commands is all `azure` does so far.
+**azure needs a folder of results, or --commands \<folder\>.**\
+Give one of the two: see [Azure](/importers/azure#draw).
 
-**Drawing a folder of Azure results isn't built yet. --commands \<folder\> is.**\
-Give [`--commands`](/reference/command#commands) instead of a folder to read.
+**Give azure a folder of results or --commands, not both.**\
+Writing the commands and drawing their results are two runs, with the commands run between them.
 
 **--*option* doesn't apply to --commands.**\
 `--output`, `--root`, `--all` and `--all-links` are about diagrams, and none is drawn.
+
+## About Azure results
+
+**There is no folder at *path*.**\
+The path is wrong, or is a file.
+
+**There are no results in *folder*. Run sh *folder*/commands.sh where az is logged in, then import the folder.**\
+None of the result files is there, or none holds results.
+
+***files* stopped before the last result, and fetching the rest isn't built yet. Ask for less, with --commands and --types or --resource-group, and run the commands again.**\
+Azure gives at most 1,000 things at a time.
+
+**--*types* only narrows --commands so far: it can't yet narrow a folder of results.**\
+Write the commands again with the option, and run them.
+
+**--root doesn't apply to azure.**\
+The folder of results is read as a whole.
+
+**Updating an Azure diagram isn't built yet. Write to another file, or use --force to replace this one.**\
+[`--force`](/reference/command#force) loses your changes.
+
+### Warnings {#azure-warnings}
+
+***virtual-machines.json* is missing, so it wasn't read. Run its command again.**\
+Also said of a file that is empty, isn't JSON, can't be opened or doesn't hold results. See [Results that are missing](/importers/azure#missing).
 
 ## About the diagram
 

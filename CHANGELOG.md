@@ -6,7 +6,8 @@ Built with Mariner.js 0.5.4.
 
 ### New features
 
-- Writes read-only `az` commands for you to run against Azure, with `azure --commands`. The importer never runs `az`. Drawing their results comes next.
+- Writes read-only `az` commands for you to run against Azure, with `azure --commands`. The importer never runs `az`.
+- Draws the results of those commands with `azure <folder>`: subscriptions, resource groups, networks and subnets, with each thing where it stands. There are no links, and no updates, yet.
 
 ### Bug fixes
 

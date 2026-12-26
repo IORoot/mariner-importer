@@ -8,7 +8,7 @@ You have a folder of infrastructure code, and you want a picture of it. An impor
 
 An import reads a folder and writes a diagram. The diagram is [Mariner source](https://ioroot.github.io/mariner-docs/syntax/): text that names each [node](https://ioroot.github.io/mariner-docs/syntax/nodes) and each [link](https://ioroot.github.io/mariner-docs/syntax/links). A node is an *object*, such as a database, or a *platform* that others stand on, such as a subnet.
 
-The first word after the command says what kind of code to read. That is the **import type**: `terraform`, `compose` or `kubernetes`. Helm charts and Kustomize overlays are part of `kubernetes`, because both end up as manifests. [Choose an importer](/importers/) compares them.
+The first word after the command says what kind of code to read. That is the **import type**: `terraform`, `compose`, `kubernetes` or `azure`. Helm charts and Kustomize overlays are part of `kubernetes`, because both end up as manifests. [`azure`](/importers/azure) reads no code: it reads the results of commands that you run. [Choose an importer](/importers/) compares them.
 
 ## What it never does {#never}
 

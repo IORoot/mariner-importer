@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "results": [
+    {
+      "file": "firewalls.json"
+    },
+    {
+      "file": "network-interfaces.json"
+    },
+    {
+      "file": "network-security-groups.json"
+    },
+    {
+      "file": "other-types.json"
+    },
+    {
+      "file": "resource-groups.json"
+    },
+    {
+      "file": "storage-accounts.json"
+    },
+    {
+      "file": "subscriptions.json"
+    },
+    {
+      "file": "virtual-machines.json"
+    },
+    {
+      "file": "virtual-networks.json"
+    },
+    {
+      "file": "web-apps.json"
+    }
+  ]
+}

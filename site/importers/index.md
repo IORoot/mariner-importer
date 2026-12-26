@@ -1,6 +1,6 @@
 # Choose an importer
 
-You have infrastructure code and want to know which command reads it, and whether it can.
+You have infrastructure code, or something running in Azure, and want to know which command reads it, and whether it can.
 
 | You have | Command | It needs | Page |
 |---|---|---|---|
@@ -9,6 +9,7 @@ You have infrastructure code and want to know which command reads it, and whethe
 | YAML or JSON with `kind: Deployment` in it | `mariner-import kubernetes` | nothing else | [Kubernetes manifests](/importers/kubernetes) |
 | a folder with a `Chart.yaml` | `mariner-import kubernetes` | `helm` | [Helm charts](/importers/helm) |
 | a folder with a `kustomization.yaml` | `mariner-import kubernetes` | `kubectl` | [Kustomize overlays](/importers/kustomize) |
+| something running in Azure | `mariner-import azure` | you to run its commands with `az` | [Azure](/importers/azure) |
 
 Every command has the same shape:
 
@@ -49,6 +50,6 @@ An option given to the wrong importer is refused, rather than ignored.
 - Terraform for AWS or Google Cloud. The resources are counted, but not drawn.
 - `.tf.json` files, Terraform plans and state files, and Terragrunt.
 - Bicep, ARM templates, CloudFormation, Pulumi and Ansible.
-- What is really running, in a cloud, a cluster or Docker.
+- What is really running, in a cluster, Docker or a cloud other than Azure.
 
 You can write your own import type in TypeScript: see [`importInfrastructure`](/reference/library#importInfrastructure).

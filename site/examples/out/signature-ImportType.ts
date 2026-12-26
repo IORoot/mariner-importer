@@ -1,1 +1,1 @@
-type ImportType = "terraform" | "compose" | "kubernetes";
+type ImportType = "terraform" | "compose" | "kubernetes" | "azure";

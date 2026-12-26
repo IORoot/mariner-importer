@@ -10,7 +10,7 @@ The file that an import writes beside a diagram, as `<diagram>.import.json`. Why
 |---|---|
 | `version` | the version of the format, which is 1 |
 | `about` | a note for whoever opens the file |
-| `importType` | `terraform`, `compose` or `kubernetes` |
+| `importType` | `terraform`, `compose`, `kubernetes` or `azure` |
 | `nodes` | every node the code has, by its key |
 | `links` | every link the code has, by the keys of its two ends |
 

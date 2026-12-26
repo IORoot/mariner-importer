@@ -7,6 +7,7 @@ Turns infrastructure code into [Mariner](https://github.com/IORoot/mariner.js) d
 - **Terraform** for Azure; AWS and Google Cloud are next
 - **Docker Compose**
 - **Kubernetes** manifests, Helm charts and Kustomize overlays
+- **Azure** as it is running, from the results of read-only commands that you run
 
 It never deploys anything, uses credentials or goes online.
 
@@ -21,6 +22,8 @@ pnpm install
 node src/cli.ts terraform ./infra -o infra.mariner
 node src/cli.ts compose ./app -o app.mariner
 node src/cli.ts kubernetes ./deploy -o cluster.mariner
+node src/cli.ts azure --commands ./azure   # then: sh ./azure/commands.sh
+node src/cli.ts azure ./azure -o live.mariner
 ```
 
 Run the same command again after the code changes. The code decides what exists; your labels, colours, positions, ids and hand-added things are kept, and what you deleted stays deleted. That relies on `infra.mariner.import.json`, written beside the diagram: commit both.
@@ -91,7 +94,7 @@ const { source, record, changes, notes } = await importTerraform("./infra");
 const next = await importTerraform("./infra", {}, { source, record });
 ```
 
-`importCompose` and `importKubernetes` work the same way. `importInfrastructure` does the same for Nodes and Links from anywhere else, which is how another import type is added.
+`importCompose`, `importKubernetes` and `importAzure` (which can't update yet) work the same way. `importInfrastructure` does the same for Nodes and Links from anywhere else, which is how another import type is added.
 
 ## Develop
 

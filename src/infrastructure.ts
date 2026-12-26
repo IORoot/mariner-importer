@@ -30,7 +30,7 @@ export interface ImportedLink {
   readonly label?: string;
 }
 
-export type ImportType = "terraform" | "compose" | "kubernetes";
+export type ImportType = "terraform" | "compose" | "kubernetes" | "azure";
 
 export interface Infrastructure {
   /** An update must be of the same type as made the diagram. */

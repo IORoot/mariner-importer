@@ -10,6 +10,7 @@ import {
   azureCommands,
   type Diagram,
   type Imported,
+  importAzure,
   importCompose,
   ImportError,
   importKubernetes,
@@ -19,7 +20,7 @@ import {
   writeRecord,
 } from "./index.ts";
 
-const HELP = `Usage: mariner-import <terraform|compose|kubernetes> <folder> [options]
+const HELP = `Usage: mariner-import <terraform|compose|kubernetes|azure> <folder> [options]
        mariner-import azure --commands <folder> [options]
 
 Reads a folder of infrastructure code and writes a Mariner diagram of it. Run it again to update the
@@ -46,7 +47,7 @@ Kubernetes manifests, Helm charts and Kustomize overlays
       --set <name=value>    One Helm value; repeatable
       --namespace <name>    Where whatever names no namespace goes
 
-Azure commands, for you to run: the importer never runs az. Each command only reads.
+Azure: the importer never runs az. It writes commands that only read, for you to run, then draws the folder.
       --commands <folder>       Write commands.sh there, and run nothing
       --types <a,b>             Only these types, such as vm,nsg
       --resource-group <name>   Only this resource group; repeatable
@@ -65,7 +66,7 @@ const ONLY = {
   types: "azure",
   "resource-group": "azure",
   subscription: "azure",
-} as const satisfies Record<string, ImportType | "azure">;
+} as const satisfies Record<string, ImportType>;
 
 const list = (title: string, items: readonly string[], most = 12): string[] =>
   items.length
@@ -156,15 +157,13 @@ export const run = async (args: readonly string[]): Promise<number> => {
     return 2;
   }
   if (kind !== "terraform" && kind !== "compose" && kind !== "kubernetes" && kind !== "azure")
-    throw new ImportError(`"${kind}" can't be imported. "terraform", "compose" and "kubernetes" can.`);
+    throw new ImportError(`"${kind}" can't be imported. "terraform", "compose", "kubernetes" and "azure" can.`);
   for (const [option, only] of Object.entries(ONLY))
     if (values[option as keyof typeof ONLY] !== undefined && only !== kind)
       throw new ImportError(`--${option} is only for ${only}.`);
 
-  if (kind === "azure") {
-    if (folder !== undefined)
-      throw new ImportError("Drawing a folder of Azure results isn't built yet. --commands <folder> is.");
-    if (values.commands === undefined) throw new ImportError("azure needs --commands <folder>.");
+  if (kind === "azure" && values.commands !== undefined) {
+    if (folder !== undefined) throw new ImportError("Give azure a folder of results or --commands, not both.");
     for (const option of ["output", "root", "all", "all-links"] as const)
       if (values[option] !== undefined) throw new ImportError(`--${option} doesn't apply to --commands.`);
     const commands = azureCommands({
@@ -183,7 +182,14 @@ export const run = async (args: readonly string[]): Promise<number> => {
     );
     return 0;
   }
-  // Only azure does without one.
+  if (kind === "azure") {
+    if (folder === undefined) throw new ImportError("azure needs a folder of results, or --commands <folder>.");
+    if (values.root) throw new ImportError("--root doesn't apply to azure.");
+    for (const option of ["types", "resource-group", "subscription"] as const)
+      if (values[option] !== undefined)
+        throw new ImportError(`--${option} only narrows --commands so far: it can't yet narrow a folder of results.`);
+  }
+  // Only --commands does without one.
   if (folder === undefined) return 2;
 
   const { output } = values;
@@ -210,32 +216,34 @@ export const run = async (args: readonly string[]): Promise<number> => {
     all: values.all ?? false,
   };
   const imported =
-    kind === "terraform"
-      ? await importTerraform(
-          folder,
-          { ...common, ...(values["var-file"] && { varFiles: values["var-file"] }), vars: Object.fromEntries(vars) },
-          existing,
-        )
-      : kind === "compose"
-        ? await importCompose(
+    kind === "azure"
+      ? await importAzure(folder, common, existing)
+      : kind === "terraform"
+        ? await importTerraform(
             folder,
-            {
-              ...common,
-              ...(values.file && { files: values.file }),
-              ...(values.profile && { profiles: values.profile }),
-            },
+            { ...common, ...(values["var-file"] && { varFiles: values["var-file"] }), vars: Object.fromEntries(vars) },
             existing,
           )
-        : await importKubernetes(
-            folder,
-            {
-              ...common,
-              ...(values.values && { valueFiles: values.values }),
-              ...(values.set && { set: values.set }),
-              ...(values.namespace && { namespace: values.namespace }),
-            },
-            existing,
-          );
+        : kind === "compose"
+          ? await importCompose(
+              folder,
+              {
+                ...common,
+                ...(values.file && { files: values.file }),
+                ...(values.profile && { profiles: values.profile }),
+              },
+              existing,
+            )
+          : await importKubernetes(
+              folder,
+              {
+                ...common,
+                ...(values.values && { valueFiles: values.values }),
+                ...(values.set && { set: values.set }),
+                ...(values.namespace && { namespace: values.namespace }),
+              },
+              existing,
+            );
   console.error(summary(imported, Boolean(existing)));
   if (values["dry-run"]) {
     console.error("Nothing was written.");

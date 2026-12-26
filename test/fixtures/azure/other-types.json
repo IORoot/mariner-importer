@@ -1,0 +1,27 @@
+{
+  "count": 2,
+  "data": [
+    {
+      "id": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourceGroups/rg-shop/providers/Microsoft.Search/searchServices/srch-shop",
+      "name": "srch-shop",
+      "type": "microsoft.search/searchservices",
+      "kind": "",
+      "location": "uksouth",
+      "resourceGroup": "rg-shop",
+      "subscriptionId": "bbbbbbbb-0000-0000-0000-000000000002",
+      "ids": null
+    },
+    {
+      "id": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourceGroups/rg-shop/providers/Microsoft.Web/serverFarms/plan-shop",
+      "name": "plan-shop",
+      "type": "microsoft.web/serverfarms",
+      "kind": "",
+      "location": "uksouth",
+      "resourceGroup": "rg-shop",
+      "subscriptionId": "bbbbbbbb-0000-0000-0000-000000000002",
+      "ids": null
+    }
+  ],
+  "skip_token": null,
+  "total_records": 2
+}
