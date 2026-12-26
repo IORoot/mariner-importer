@@ -1,9 +1,10 @@
 /** Turns infrastructure code into Mariner diagrams, and keeps them up to date. */
 import { type AzureOptions, readAzure } from "./azure/index.ts";
 import { type ComposeOptions, readCompose } from "./compose/index.ts";
+import { arrange } from "./diagram/arrange.ts";
 import { checkSource } from "./diagram/check.ts";
 import { type Diagram, writeDiagram, type WrittenDiagram } from "./diagram/diagram.ts";
-import { arrangeGrids, holdPlaces } from "./diagram/grid.ts";
+import { holdPlaces } from "./diagram/grid.ts";
 import { ImportError, type Infrastructure, type Notes } from "./infrastructure.ts";
 import { type KubernetesOptions, readKubernetes } from "./kubernetes/index.ts";
 import { readTerraform, type TerraformOptions } from "./terraform/index.ts";
@@ -41,15 +42,12 @@ export const importInfrastructure = async (infrastructure: Infrastructure, exist
     );
   let written = writeDiagram(infrastructure, existing);
   try {
-    // Azure only, until it has proved itself. A grid is made once; after that it is only held in place.
+    // Azure only, until it has proved itself. A diagram is arranged once; after that nothing in it is moved.
     if (importType === "azure") {
-      const source = !existing
-        ? await arrangeGrids(written.source)
-        : // A change of grouping takes things from beside others, as removing them does.
-          written.changes.removed.length || existing.record.groupBy !== infrastructure.groupBy
-          ? await holdPlaces(existing.source, written.source)
-          : written.source;
-      written = { ...written, source };
+      if (!existing) written = await arrange(written, infrastructure.nodes);
+      // A change of grouping takes things from beside others in an old grid, as removing them does.
+      else if (written.changes.removed.length || existing.record.groupBy !== infrastructure.groupBy)
+        written = { ...written, source: await holdPlaces(existing.source, written.source) };
     }
     await checkSource(written.source);
   } catch (error) {

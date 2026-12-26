@@ -1,0 +1,173 @@
+/**
+ * Places everything in a new diagram with `at`. In each Platform, the Platforms and VMs on it are stacked, each Part
+ * stands in its owner's row to the right of them, and everything else is in rows below, one for each type.
+ */
+import { parse } from "mariner-js";
+import type { ImportedNode } from "../infrastructure.ts";
+import { withoutLinks } from "./check.ts";
+import type { WrittenDiagram } from "./diagram.ts";
+import { readLine, unplace, writeLine } from "./lines.ts";
+
+// In Mariner's units. `MARGIN` is what Mariner leaves after the last thing on a Platform.
+const PAD = 6;
+const MARGIN = 4;
+const GAP = 14;
+/** Between a network and the Parts of what stands in it. */
+const ASIDE = 20;
+
+/** Everything on these is stacked. */
+const NETWORK = /^azure-(vnet|subnet)$/;
+const PLATFORM = /^azure-(subscription|resource-group|vnet|subnet)$/;
+
+interface Spot {
+  readonly x: number;
+  readonly y: number;
+}
+interface Size {
+  readonly width: number;
+  readonly depth: number;
+}
+type Rect = Spot & Size;
+
+/** The first `x` from the one given where a thing of this size overlaps nothing placed. */
+const clear = (placed: readonly Rect[], { x, y, width, depth }: Rect): number => {
+  for (;;) {
+    const hit = placed.find(
+      (one) => x < one.x + one.width + GAP && one.x < x + width + GAP && y < one.y + one.depth && one.y < y + depth,
+    );
+    if (!hit) return x;
+    x = hit.x + hit.width + GAP;
+  }
+};
+
+/** Which row a thing goes in: its type, or for a plain shape what its second line calls it. */
+const kindOf = ({ type, label }: ImportedNode) =>
+  type === "rectangle" ? (label.split("\n")[1] ?? "") : type.replace(/^azure-/, "");
+
+export const arrange = async (written: WrittenDiagram, nodes: readonly ImportedNode[]): Promise<WrittenDiagram> => {
+  const lines = written.source.split("\n").map(readLine);
+  // Only Platforms' sizes depend on where things are, and those are worked out here.
+  const sizes = new Map<string, Size>(
+    (await parse(withoutLinks(lines.map(writeLine)))).nodes.map((node) => [node.id, node.size]),
+  );
+  const byKey = new Map(nodes.map((node) => [node.key, node]));
+  const children = new Map<string | undefined, ImportedNode[]>();
+  for (const node of nodes) children.set(node.parent, [...(children.get(node.parent) ?? []), node]);
+
+  /** Where each is from the corner of what it stands on. */
+  const spots = new Map<string, Spot>();
+  const sizeOf = ({ key }: ImportedNode) => sizes.get(written.record.nodes[key]!.id)!;
+  const isOn = (key: string, platform: string): boolean => {
+    for (let at = byKey.get(key)?.parent; at; at = byKey.get(at)?.parent) if (at === platform) return true;
+    return false;
+  };
+  /** How far down the diagram a thing is, if it and all it stands on have been placed. */
+  const depthOf = (key: string): number | undefined => {
+    let y = 0;
+    for (let at: string | undefined = key; at; at = byKey.get(at)?.parent) {
+      const spot = spots.get(at);
+      if (!spot) return undefined;
+      y += spot.y;
+    }
+    return y;
+  };
+  const put = (node: ImportedNode, x: number, y: number): Rect => {
+    spots.set(node.key, { x, y });
+    return { x, y, ...sizeOf(node) };
+  };
+
+  const layOut = (platform: ImportedNode): void => {
+    const all = children.get(platform.key) ?? [];
+    const isNetwork = NETWORK.test(platform.type);
+    const parts = isNetwork ? [] : all.filter((node) => node.partOf !== undefined);
+    const others = all.filter((node) => !parts.includes(node));
+    const isStacked = (node: ImportedNode) => isNetwork || PLATFORM.test(node.type) || node.type === "azure-vm";
+    const stacked = others
+      .filter(isStacked)
+      .sort((a, b) => Number(b.type === "azure-vm") - Number(a.type === "azure-vm"));
+    /** A resource group with nothing of its own to stack, holding Parts of what is elsewhere. */
+    const isAside = (node: ImportedNode) => {
+      const on = children.get(node.key) ?? [];
+      return (
+        node.type === "azure-resource-group" &&
+        on.every((one) => one.partOf !== undefined || (!PLATFORM.test(one.type) && one.type !== "azure-vm")) &&
+        on.some((one) => one.partOf !== undefined && !isOn(one.partOf, node.key))
+      );
+    };
+
+    const placed: Rect[] = [];
+    let y = PAD;
+    for (const node of stacked.filter((one) => !isAside(one))) {
+      spots.set(node.key, { x: PAD, y });
+      if (PLATFORM.test(node.type)) layOut(node);
+      placed.push(put(node, PAD, y));
+      y += sizeOf(node).depth + GAP;
+    }
+
+    // Each Part level with its owner, where that has been placed. The rest go in the rows with theirs.
+    const beside = placed.length ? Math.max(...placed.map((one) => one.x + one.width)) + ASIDE : PAD;
+    const top = depthOf(platform.key)!;
+    const level = parts.flatMap((part) => {
+      const owner = byKey.get(part.partOf!)!;
+      const down = owner.parent === platform.key && !isStacked(owner) ? undefined : depthOf(owner.key);
+      return down === undefined ? [] : [{ part, y: Math.max(PAD, down - top) }];
+    });
+    for (const { part, y } of level.sort((a, b) => a.y - b.y))
+      placed.push(put(part, clear(placed, { x: beside, y, ...sizeOf(part) }), y));
+
+    // Each in a row with its own Parts, by type.
+    const left = parts.filter((part) => !spots.has(part.key));
+    const loose = [
+      ...others.filter((node) => !isStacked(node)),
+      ...left.filter((part) => byKey.get(part.partOf!)?.parent !== platform.key),
+    ];
+    const rows = new Map<string, ImportedNode[]>();
+    for (const node of loose) {
+      const own = left.filter((part) => part.partOf === node.key);
+      rows.set(kindOf(node), [...(rows.get(kindOf(node)) ?? []), node, ...own]);
+    }
+    y = placed.length ? Math.max(...placed.map((one) => one.y + one.depth)) + GAP : PAD;
+    for (const [, row] of [...rows].sort(([a], [b]) => a.localeCompare(b))) {
+      let x = PAD;
+      for (const node of row) {
+        placed.push(put(node, x, y));
+        x += sizeOf(node).width + GAP;
+      }
+      y += Math.max(...row.map((node) => sizeOf(node).depth)) + GAP;
+    }
+
+    // Those aside, level with what their Parts belong to and as near to it as there is room.
+    for (const node of stacked.filter(isAside)) {
+      const downs = (children.get(node.key) ?? []).flatMap((part) => depthOf(part.partOf ?? "") ?? []);
+      const y = downs.length ? Math.max(PAD, Math.min(...downs) - top - PAD) : PAD;
+      spots.set(node.key, { x: PAD, y });
+      layOut(node);
+      placed.push(put(node, clear(placed, { x: PAD, y, ...sizeOf(node) }), y));
+    }
+
+    if (placed.length)
+      sizes.set(written.record.nodes[platform.key]!.id, {
+        width: Math.max(...placed.map((one) => one.x + one.width)) + MARGIN,
+        depth: Math.max(...placed.map((one) => one.y + one.depth)) + MARGIN,
+      });
+  };
+
+  // Subscriptions stand side by side.
+  let x = 0;
+  for (const node of children.get(undefined) ?? []) {
+    spots.set(node.key, { x, y: 0 });
+    layOut(node);
+    x += sizeOf(node).width + GAP;
+  }
+
+  const record = { ...written.record, nodes: { ...written.record.nodes } };
+  for (const [key, spot] of spots) {
+    const recorded = record.nodes[key]!;
+    record.nodes[key] = { ...recorded, at: `${spot.x},${spot.y}` };
+    const line = lines.find((one) => one.kind === "node" && one.id === recorded.id);
+    if (line?.kind !== "node") continue;
+    unplace(line);
+    line.attributes = [line.attributes, `at: ${spot.x},${spot.y}`].filter(Boolean).join(", ");
+  }
+  return { ...written, source: lines.map(writeLine).join("\n"), record };
+};

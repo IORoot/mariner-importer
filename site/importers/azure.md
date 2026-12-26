@@ -131,7 +131,7 @@ To say it instead, and be asked nothing, give [`--types`](/reference/command#typ
 mariner-import azure ./azure --types vm,nsg --resource-group shop-rg -o live.mariner
 ```
 
-What isn't chosen still places what is, so a virtual machine stays in its subnet. Choosing a fitting by name draws it: `--types nic`, or `--types microsoft.network/publicipaddresses`.
+What isn't chosen still places what is, so a virtual machine stays in its subnet. It isn't drawn, so `--types vm` leaves out a machine's parts. Choosing a fitting by name draws it: `--types nic`, or `--types microsoft.network/publicipaddresses`.
 
 Choosing fewer parts than last time [removes nothing](#again) from a diagram. It is not remembered, so give the options again, or untick the same, to leave the same things out of what is new.
 
@@ -171,7 +171,7 @@ mariner-import azure ./azure -o live.mariner
 
 The summary counts what was kept for not being read. A link is only removed or changed by an import of everything: all the commands, not narrowed, each one finished, with nothing left out of the results. Otherwise it goes only if one of its ends does.
 
-**Nothing moves**, unless you [change the grouping](#group-by). A node in a grid stays in its place when the one it was placed beside is removed. A node stays where it is, even if Azure now has it elsewhere, unless the platform it was on has gone. A virtual machine first drawn without its network interface stays in its resource group. To draw it where it now is, delete the node, [bring it back](/learn/keeping-up-to-date#deleting) and import again.
+**Nothing moves**, unless you [change the grouping](#group-by). Only a new diagram is [arranged](#arranged). What an update adds is placed by Mariner, so a new virtual machine or part isn't in its row, and a platform that grows may overlap its neighbour. To have it all arranged again, use [`--force`](/reference/command#force), which redraws the diagram and loses what you changed by hand. In a diagram made before this arrangement, a node in a grid stays in its place when the one it was placed beside is removed. A node stays where it is, even if Azure now has it elsewhere, unless the platform it was on has gone. A virtual machine first drawn without its network interface stays in its resource group. To draw it where it now is, delete the node, [bring it back](/learn/keeping-up-to-date#deleting) and import again.
 
 ::: warning
 Azure leaves out what you have no permission to read, without saying so, which looks the same as deletion. The summary lists everything removed. Use [`--dry-run`](/reference/command#dry-run) to see it first.
@@ -190,21 +190,36 @@ Azure leaves out what you have no permission to read, without saying so, which l
 | anything else | in its resource group |
 | a type Mariner [has no drawing for](/reference/azure-types) | a rectangle with its name and type, counted in the summary |
 
-Fittings such as network interfaces, public IPs, route tables and extensions are counted under *Not drawn*, unless [chosen by name](#part). So is a resource group with nothing drawn in it.
+A **part** belongs to one other thing and is drawn beside it:
+
+| Part | Belongs to |
+|---|---|
+| network interface, disk, VM extension | its virtual machine |
+| public IP | the virtual machine, gateway, bastion, load balancer, firewall or NAT gateway that uses it |
+| availability set | its virtual machines. It stands by the first |
+| service plan | its apps. It stands by the first |
+
+A part stands in its own resource group, not in the subnet, and is joined to what it belongs to. A link that names a part, such as a load balancer's to a network interface, goes to what the part belongs to. A route table on a subnet is drawn too. A disk on no machine, or on several, is drawn by itself.
+
+A **fitting** that is no part, such as an unused public IP or an alert rule, is counted under *Not drawn*, unless [chosen by name](#part). So is a resource group with nothing drawn in it.
 
 Also under *Not drawn* are [hidden links](#all-links), [roles that aren't drawn](#roles) and [ids of things that weren't read](#links).
 
 ## Where things stand {#arranged}
 
-Mariner puts things with no links in one long column, so a new diagram stands them in a grid, one in each platform. What has a link, on it or on anything in it, is placed by Mariner, and the grid stands below one of those. Subscriptions stand side by side.
+A new diagram is arranged by the importer:
 
-Two linked things that Mariner puts far apart still leave a gap between them.
+- In a network, subnets and what stands in them are stacked, virtual machines first.
+- Each virtual machine has a row: the machine, then, outside the network, its network interface, public IP, disks and extensions. The parts of other things are level with them too.
+- A part in another resource group from its owner stays in its own group, as near as it can be.
+- Everything else stands in rows below, one row for each type, the types in the order of the alphabet.
+- Subscriptions stand side by side.
 
-The grid is made once. Anything that [an update](#again) adds is placed by Mariner.
+The arrangement is made once. Anything that [an update](#again) adds is placed by Mariner.
 
 ## Links {#links}
 
-Things are joined by the ids that they hold in Azure. A fitting's ids count for what it is folded into, so a load balancer that lists a network interface is joined to that virtual machine.
+Things are joined by the ids that they hold in Azure. The ids of a part, or of a part of something such as a database on a server, count for what it belongs to, so a load balancer that lists a network interface is joined to that virtual machine.
 
 | In Azure | Link |
 |---|---|
@@ -214,6 +229,7 @@ Things are joined by the ids that they hold in Azure. A fitting's ids count for 
 | a private endpoint and the service it reaches | `-->` |
 | an Event Grid system topic and what raises its events | `-->` from the source, labelled `Events` |
 | a virtual machine and its disks | `-->` |
+| any other part and what it belongs to | `---`, unless their types call a direction |
 | an application security group and its members | `---` |
 | any other id of something drawn | the [direction](/learn/what-is-drawn#links) its type calls, as for Terraform |
 
@@ -251,7 +267,7 @@ An Application Gateway or load balancer back end given as an address or host nam
 
 ## `--all` {#all}
 
-Draws the fittings too, and all links.
+Draws the fittings that are no [part](#drawn) too, and all links.
 
 ## Results that are missing {#missing}
 

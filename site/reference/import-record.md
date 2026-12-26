@@ -37,6 +37,7 @@ If the thing is in a [root](/learn/what-an-import-is#root) below the imported fo
 | `label` | nodes, links | the label the importer gives it |
 | `icon` | nodes | the name of its icon at simpleicons.org |
 | `parent` | nodes | the key of the platform it stands on |
+| `at` | nodes | where the importer put it in a new `azure` diagram, as `x,y` |
 | `operator` | links | `-->`, `<-->` or `---` |
 | `deleted` | nodes, links | `true` if you took it out of the diagram |
 

@@ -24,7 +24,7 @@ There is no `helm` or `kustomize` command. `kubernetes` works out what each fold
 | | Terraform | Docker Compose | Kubernetes, Helm, Kustomize | Azure |
 |---|---|---|---|---|
 | **Platforms** | subscriptions, resource groups, networks, subnets | Docker host, networks | cluster, namespaces | subscriptions, resource groups, networks, subnets |
-| **Objects** | resources that stand by themselves | services, named volumes | workloads, ways in, volume claims | what is running, with fittings folded in |
+| **Objects** | resources that stand by themselves | services, named volumes | workloads, ways in, volume claims | what is running, with a machine's parts beside it |
 | **Links** | references, role assignments, peerings | settings, `depends_on`, `links`, volumes | routes, settings, volumes | ids that resources hold, role assignments |
 | **People outside** | not drawn | published ports | routes and load balancers | not drawn |
 | **Hidden unless asked for** | permissions, security groups, private DNS | telemetry, mounted folders | telemetry, ConfigMaps, Secrets, Jobs | permissions, security groups, private DNS |

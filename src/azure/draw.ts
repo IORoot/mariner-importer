@@ -31,6 +31,17 @@ const CONNECTION = "microsoft.network/connections";
 const PRIVATE_ENDPOINT = "microsoft.network/privateendpoints";
 const PRIVATE_ZONE = "microsoft.network/privatednszones";
 const BASTION = "microsoft.network/bastionhosts";
+const MACHINE = "microsoft.compute/virtualmachines";
+const PUBLIC_IP = "microsoft.network/publicipaddresses";
+const EXTENSION = "microsoft.compute/virtualmachines/extensions";
+const DISK = "microsoft.compute/disks";
+const AVAILABILITY_SET = "microsoft.compute/availabilitysets";
+const PLAN = "microsoft.web/serverfarms";
+/** What can be a Part, in the order they stand beside what they belong to. */
+const PART_ORDER = [INTERFACE, PUBLIC_IP, DISK, EXTENSION, AVAILABILITY_SET, PLAN];
+/** What a public IP can belong to. Others, such as a DNS record or a traffic manager, only point at it. */
+const HOLDS_IP =
+  /^microsoft\.network\/(networkinterfaces|virtualnetworkgateways|vpngateways|applicationgateways|bastionhosts|loadbalancers|azurefirewalls|natgateways)$/;
 /** A resource's id, up to the name of the whole that any part of it belongs to. */
 const WHOLE_ID = /^\/subscriptions\/[^/]+(\/resourcegroups\/[^/]+)?\/providers\/[^/]+\/[^/]+\/[^/]+/;
 /** Where Azure Resource Graph, and so the diagram, stops. */
@@ -246,19 +257,67 @@ export const drawAzure = (
     return network ? networks.get(network)!() : groupOf(row);
   };
 
+  /** The machine or scale set each network interface belongs to. */
+  const owners = new Map<string, string>();
+  for (const [key, { row, armType }] of things) {
+    const machine = armType === INTERFACE ? keyOf(row.virtualMachine) : undefined;
+    if (machine) owners.set(key, machine);
+    for (const one of asRows(row.networkInterfaces)) if (idOf(one)) owners.set(idOf(one)!, key);
+  }
+
+  /** What each thing that may be a Part belongs to. */
+  const belongs = new Map<string, Set<string>>();
+  const belongsTo = (part: string | undefined, owner: string | undefined, types: RegExp | string) => {
+    const armType = things.get(owner ?? "")?.armType;
+    if (!part || !things.has(part) || !armType) return;
+    if (typeof types === "string" ? armType !== types : !types.test(armType)) return;
+    belongs.set(part, (belongs.get(part) ?? new Set()).add(owner!));
+  };
+  /** A public IP's holder says so, or it names its holder; an interface stands for its machine. */
+  const holdsIp = (ip: string, holder: string) => {
+    if (HOLDS_IP.test(things.get(holder)?.armType ?? "")) belongsTo(ip, owners.get(holder) ?? holder, /./);
+  };
+  /** A disk of two machines belongs to neither. */
+  const disks = new Map<string, Set<string>>();
+  for (const [key, { row, armType }] of things) {
+    if (armType === INTERFACE) belongsTo(key, owners.get(key), MACHINE);
+    if (armType === EXTENSION) belongsTo(key, key.replace(/\/extensions\/[^/]+$/, ""), MACHINE);
+    if (armType === MACHINE)
+      for (const disk of [keyOf(row.osDisk), ...asRows(row.dataDisks).map((one) => idOf(one.managedDisk))])
+        if (disk) disks.set(disk, (disks.get(disk) ?? new Set()).add(key));
+    if (armType === AVAILABILITY_SET) for (const id of idsIn(row.ids)) belongsTo(key, id, MACHINE);
+    if (keyOf(row.plan)) belongsTo(keyOf(row.plan), key, /^microsoft\.web\//);
+    if (armType === PUBLIC_IP) for (const id of idsIn(row.ids)) holdsIp(key, WHOLE_ID.exec(id)?.[0] ?? "");
+    else
+      for (const id of idsIn(row))
+        if (things.get(WHOLE_ID.exec(id)?.[0] ?? "")?.armType === PUBLIC_IP) holdsIp(WHOLE_ID.exec(id)![0], key);
+  }
+  for (const [disk, machines] of disks) if (machines.size === 1) belongsTo(disk, [...machines][0], MACHINE);
+
   const kinds = new Map<string, Kind>();
-  for (const [key, { row, armType, kind, isNeededOnly, isUnchosen }] of things) {
+  /** The Nodes each Part is drawn beside. */
+  const parts = new Map<string, string[]>();
+  const rank = (armType: string) => PART_ORDER.indexOf(armType) + 1;
+  // What Parts belong to first, then the Parts in the order they stand.
+  for (const [key, { row, armType, kind, isNeededOnly, isUnchosen }] of [...things].sort(
+    ([, a], [, b]) => rank(a.armType) - rank(b.armType),
+  )) {
     // Networks are drawn already, and the other Platforms don't come as resources.
     // What wasn't chosen isn't missed.
     if (kind.is === "platform" || isUnchosen || (isNeededOnly && !all)) continue;
+    const of = [...(belongs.get(key) ?? [])].filter((owner) => kinds.has(owner));
+    // A route table belongs to the subnet it stands in, or those it is joined to.
+    const isWanted = of.length > 0 || (armType === ROUTE_TABLE && routed.has(key));
     // A connection is the Link between two gateways, not a thing.
-    if (isFitting(armType, kind) && !all && !fittings?.has(armType)) {
+    if (isFitting(armType, kind) && !isWanted && !all && !fittings?.has(armType)) {
       count(leftOut, armType);
       continue;
     }
     const name = nameOf(row);
-    const parent = home(key, armType, row);
+    // A Part stands by what it belongs to, not in the subnet.
+    const parent = of.length ? groupOf(row) : home(key, armType, row);
     kinds.set(key, kind);
+    if (of.length) parts.set(key, of);
     const prefix = kind.product ? armType.split("/").at(-1)! : kind.type.replace(/^azure-/, "");
     add({
       key,
@@ -266,17 +325,10 @@ export const drawAzure = (
       label: kind.product ? `${name}\n${kind.product}` : name,
       idHint: `${prefix}-${name}`,
       ...(parent && { parent }),
+      ...(of.length && { partOf: of[0]! }),
       ...(kind.icon && { icon: kind.icon }),
     });
     if (kind.product) count(plainly, armType);
-  }
-
-  /** The machine or scale set each network interface belongs to. */
-  const owners = new Map<string, string>();
-  for (const [key, { row, armType }] of things) {
-    const machine = armType === INTERFACE ? keyOf(row.virtualMachine) : undefined;
-    if (machine) owners.set(key, machine);
-    for (const one of asRows(row.networkInterfaces)) if (idOf(one)) owners.set(idOf(one)!, key);
   }
 
   const unreadIds = new Set<string>();
@@ -286,6 +338,10 @@ export const drawAzure = (
     if (!whole) return [];
     const found: string[] = [];
     for (let at = id; at.length >= whole.length; at = at.replace(/\/[^/]*\/[^/]*$/, "")) {
+      // What names a Part means what it belongs to.
+      const belongsTo = parts.get(at);
+      if (belongsTo && !everyEnd) return [belongsTo[0]!];
+      if (belongsTo) found.push(...belongsTo);
       if (nodes.has(at)) {
         found.push(at);
         if (!everyEnd) return found;
@@ -362,6 +418,7 @@ export const drawAzure = (
   };
 
   for (const [from, to] of placed) link(from, to, "---", undefined, false, true);
+  for (const [part, of] of parts) for (const owner of of) link(owner, part);
   for (const [key, { row, armType }] of things) {
     if (armType === NETWORK)
       for (const one of asRows(row.peerings)) join(key, idOf(properties(one).remoteVirtualNetwork), "<-->", "Peering");

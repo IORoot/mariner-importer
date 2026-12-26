@@ -199,6 +199,8 @@ const ARM_PLUMBING =
 const ARM_PRODUCTS: Readonly<Record<string, string>> = {
   "appconfiguration/configurationstores": "App configuration",
   "batch/batchaccounts": "Batch account",
+  "compute/availabilitysets": "Availability set",
+  "compute/virtualmachines/extensions": "VM extension",
   "containerinstance/containergroups": "Container group",
   "databricks/workspaces": "Databricks workspace",
   "datafactory/factories": "Data factory",
@@ -209,6 +211,9 @@ const ARM_PRODUCTS: Readonly<Record<string, string>> = {
   "machinelearningservices/workspaces": "Machine learning workspace",
   "network/applicationsecuritygroups": "Application security group",
   "network/localnetworkgateways": "Local network gateway",
+  "network/networkinterfaces": "Network interface",
+  "network/publicipaddresses": "Public IP",
+  "network/routetables": "Route table",
   "network/trafficmanagerprofiles": "Traffic manager profile",
   "network/virtualhubs": "Virtual hub",
   "network/virtualwans": "Virtual WAN",
@@ -216,6 +221,7 @@ const ARM_PRODUCTS: Readonly<Record<string, string>> = {
   "signalrservice/signalr": "SignalR",
   "signalrservice/webpubsub": "Web PubSub",
   "synapse/workspaces": "Synapse workspace",
+  "web/serverfarms": "App Service plan",
 };
 
 /** What to call a type by Azure's name for it: `microsoft.sql/servers/databases` as "SQL servers databases". */

@@ -16,6 +16,8 @@ export interface ImportedNode {
   readonly parent?: string;
   /** Slug of the Simple Icons icon on its top. */
   readonly icon?: string;
+  /** The key of the Node it belongs to, and is drawn beside. */
+  readonly partOf?: string;
   /** Stand it to the right of the node with this key, to begin with. */
   readonly rightOf?: string;
 }

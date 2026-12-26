@@ -84,7 +84,7 @@ const update = async (made: Diagram, files: Files, options: AzureCommandOptions 
 test("importing the same again changes nothing, and keeps what the author did", async () => {
   const made = await first();
   const source = made.source
-    .replace('"store"', '"Our files" [at: 3, 4]')
+    .replace(/"store" \[at: [\d,]+\]/, '"Our files" [at: 3, 4]')
     .replace(/^ *storage-account storage-account-lake.*\n/m, "")
     .concat('rectangle mine "Mine"\n');
   const again = await update({ ...made, source }, everything());
@@ -101,7 +101,15 @@ test("what has really gone is removed and listed, and what is new is added", asy
   files["network-interfaces"] = [nic("nic-a", "web")];
   files["resource-groups"] = [groupRow("rg-shop"), groupRow("rg-net")];
   const { source, changes } = await update(made, files);
-  expect([...changes.removed].sort()).toEqual(["data", "lake", "rg-data", "vm-b"]);
+  expect([...changes.removed].sort()).toEqual([
+    "data",
+    "lake",
+    // Its interface goes with it, and the Link between them.
+    "nic-b Network interface",
+    "rg-data",
+    "vm-b",
+    "vm-vm-b --- networkinterfaces-nic-b",
+  ]);
   expect(changes.added).toEqual(["new"]);
   expect(source).not.toMatch(/lake|vm-b|rg-data/);
 });
@@ -117,7 +125,14 @@ test.each([
   const { source, changes } = await update(made, files);
   expect(source).toBe(made.source);
   expect(changes.removed).toEqual([]);
-  expect([...changes.unread].sort()).toEqual(["lake", "store", "vm-a", "vm-b"]);
+  expect([...changes.unread].sort()).toEqual([
+    "lake",
+    "store",
+    "vm-a",
+    "vm-b",
+    "vm-vm-a --- networkinterfaces-nic-a",
+    "vm-vm-b --- networkinterfaces-nic-b",
+  ]);
 });
 
 test("nothing moves when what places it isn't read, and no empty group comes of it", async () => {
@@ -150,7 +165,7 @@ test("nothing moves in Azure's favour either, unless its Platform has gone", asy
     "network-interfaces": [nic("nic-a", "data"), nic("nic-b", "data")],
   });
   expect(gone.changes.removed).toEqual(["web"]);
-  expect(gone.source).toMatch(/azure-subnet subnet-data "data" \{\n(?: *azure-vm .*\n){2}/);
+  expect(gone.source).toMatch(/azure-subnet subnet-data "data" [^{\n]*\{\n(?: *azure-vm .*\n){2}/);
 });
 
 test("a Platform that is replaced takes what stood on it", async () => {
@@ -159,14 +174,14 @@ test("a Platform that is replaced takes what stood on it", async () => {
   const files = { ...everything(), "virtual-networks": [vnet("new", "data")], "network-interfaces": cards };
   const { source, changes } = await update(made, files);
   expect(changes.removed).toEqual(["web"]);
-  expect(source).toMatch(/azure-subnet subnet-new "new" \{\n *azure-vm vm-vm-a /);
+  expect(source).toMatch(/azure-subnet subnet-new "new" [^{\n]*\{\n *azure-vm vm-vm-a /);
 });
 
 test("fewer types remove nothing outside them", async () => {
   const made = await first();
   const files = { ...everything(), "virtual-machines": [vm("vm-a", "nic-a")], "storage-accounts": [] };
   const { changes } = await update(made, files, { types: ["vm"] });
-  expect(changes.removed).toEqual(["vm-b"]);
+  expect(changes.removed).toEqual(["vm-vm-b --- networkinterfaces-nic-b", "vm-b"]);
   expect([...changes.unread].sort()).toEqual(["lake", "store"]);
 });
 
@@ -280,7 +295,7 @@ test("--dry-run lists every removal, counts what wasn't read and writes nothing"
   await azure({ ...everything(), "storage-accounts": [], "virtual-machines": null });
   expect(await run(["azure", at, "-o", output, "--dry-run"])).toBe(0);
   expect(said.join("\n")).toContain("  store-14");
-  expect(said.join("\n")).toContain("2 kept as they were, as they weren't read.");
+  expect(said.join("\n")).toContain("4 kept as they were, as they weren't read.");
   expect(await readFile(output, "utf8")).toBe(before);
 });
 
@@ -368,7 +383,7 @@ test("with --resource-group, a VM stands in its subnet though its interface is i
   await azure(files, options);
   for (const all of [false, true]) {
     const { source, notes } = await importAzure(at, { all });
-    expect(source).toMatch(/azure-subnet subnet-web "web" \{\n *azure-vm vm-vm-a /);
+    expect(source).toMatch(/azure-subnet subnet-web "web" [^{\n]*\{\n *azure-vm vm-vm-a /);
     expect(source).not.toContain('"other"');
     expect([...notes.leftOut.keys()]).not.toContain("ids of things that weren't read");
   }
@@ -377,7 +392,7 @@ test("with --resource-group, a VM stands in its subnet though its interface is i
   const skipped = await update(made, { ...files, "network-interfaces-elsewhere": null }, options);
   expect(skipped.changes.removed).toEqual([]);
   const gone = await update(made, { ...files, "network-interfaces-elsewhere": [] }, options);
-  expect(gone.changes.removed).toContain("card Networkinterfaces");
+  expect(gone.changes.removed).toContain("card Network interface");
 });
 
 test("interfaces in other groups are asked for only when something chosen needs them", () => {

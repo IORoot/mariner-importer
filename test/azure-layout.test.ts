@@ -1,0 +1,240 @@
+/** Where things stand in a diagram drawn from Azure: as a reader would see it. The results are invented. */
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { type MarinerMap, parse } from "mariner-js";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { run } from "../src/cli.ts";
+import { azureCommands, type AzureOptions, type Diagram, importAzure } from "../src/index.ts";
+
+const SUB = "cccccccc-0000-0000-0000-000000000003";
+const group = (name: string) => `/subscriptions/${SUB}/resourceGroups/${name}`;
+const row = (type: string, name: string, more: object = {}, rg = "rg-app") => ({
+  id: `${group(rg)}/providers/Microsoft.${type}/${name}`,
+  name: name.split("/").at(-1)!,
+  type: `microsoft.${type.toLowerCase()}`,
+  resourceGroup: rg,
+  subscriptionId: SUB,
+  ...more,
+});
+const vnetId = row("Network/virtualNetworks", "net", {}, "rg-net").id;
+const inside = (subnet: string) => ({ subnet: { id: `${vnetId}/subnets/${subnet}` } });
+const ref = (type: string, name: string, rg?: string) => ({ id: row(type, name, {}, rg).id });
+const pip = (name: string, rg?: string) => row("Network/publicIPAddresses", name, {}, rg);
+
+/** A machine with all its parts. */
+const machine = (name: string, disksIn = "rg-app") => ({
+  vm: row("Compute/virtualMachines", name, {
+    networkInterfaces: [ref("Network/networkInterfaces", `${name}-nic`)],
+    osDisk: ref("Compute/disks", `${name}-os`, disksIn).id,
+    dataDisks: [{ managedDisk: ref("Compute/disks", `${name}-data`, disksIn) }],
+  }),
+  nic: row("Network/networkInterfaces", `${name}-nic`, {
+    ipConfigurations: [
+      { properties: { ...inside("web"), publicIPAddress: ref("Network/publicIPAddresses", `${name}-ip`) } },
+    ],
+    virtualMachine: ref("Compute/virtualMachines", name).id,
+  }),
+  disks: [row("Compute/disks", `${name}-os`, {}, disksIn), row("Compute/disks", `${name}-data`, {}, disksIn)],
+  others: [
+    pip(`${name}-ip`),
+    {
+      ...row("Compute/virtualMachines", `${name}/extensions/${name}-ext`),
+      type: "microsoft.compute/virtualmachines/extensions",
+    },
+  ],
+});
+
+const estate = (names = ["vm-a", "vm-b", "vm-c"]) => {
+  // The disks of the last are in a group of their own.
+  const machines = names.map((name, at) => machine(name, at === names.length - 1 ? "rg-disks" : "rg-app"));
+  return {
+    subscriptions: [{ id: SUB, name: "Shop" }],
+    "resource-groups": ["rg-app", "rg-net", "rg-disks"].map((name) => ({ id: group(name), name, subscriptionId: SUB })),
+    "virtual-networks": [
+      row(
+        "Network/virtualNetworks",
+        "net",
+        {
+          subnets: ["web", "gate"].map((name) => ({
+            name,
+            properties: { routeTable: ref("Network/routeTables", "routes", "rg-net") },
+          })),
+        },
+        "rg-net",
+      ),
+    ],
+    "virtual-machines": machines.map((one) => one.vm),
+    "network-interfaces": machines.map((one) => one.nic),
+    disks: [...machines.flatMap((one) => one.disks), row("Compute/disks", "spare-disk")],
+    "application-gateways": [
+      row(
+        "Network/applicationGateways",
+        "agw",
+        {
+          gatewayConfigurations: [{ properties: inside("gate") }],
+          frontends: [{ properties: { publicIPAddress: ref("Network/publicIPAddresses", "agw-ip", "rg-net") } }],
+        },
+        "rg-net",
+      ),
+    ],
+    "web-apps": [row("Web/sites", "app", { plan: ref("Web/serverfarms", "plan").id })],
+    "storage-accounts": ["st-1", "st-2", "st-3"].map((name) => row("Storage/storageAccounts", name)),
+    "key-vaults": ["kv-1", "kv-2"].map((name) => row("KeyVault/vaults", name)),
+    "other-types": [
+      ...machines.flatMap((one) => one.others),
+      pip("agw-ip", "rg-net"),
+      pip("loose-ip"),
+      row("Web/serverfarms", "plan"),
+      row("Network/routeTables", "routes", {}, "rg-net"),
+      row("Network/routeTables", "unused-routes"),
+    ],
+  };
+};
+
+let at: string;
+beforeEach(async () => {
+  at = await mkdtemp(join(tmpdir(), "mariner-azure-layout-"));
+});
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await rm(at, { recursive: true });
+});
+
+const write = async (files: Record<string, unknown>) => {
+  const { plan, files: wanted } = azureCommands({});
+  for (const file of wanted) {
+    const data = files[file.slice(0, -5)] ?? [];
+    await writeFile(join(at, file), JSON.stringify(file === "subscriptions.json" ? data : { data, skip_token: null }));
+  }
+  await writeFile(join(at, "plan.json"), plan);
+};
+const azure = async (files: Record<string, unknown>, existing?: Diagram, options: AzureOptions = {}) => {
+  await write(files);
+  return importAzure(at, options, existing);
+};
+
+type Box = MarinerMap["nodes"][number];
+const overlaps = ({ nodes }: MarinerMap) =>
+  nodes.flatMap((a, index) =>
+    nodes
+      .slice(index + 1)
+      .filter(
+        (b) =>
+          a.parent === b.parent &&
+          a.position.x < b.position.x + b.size.width &&
+          b.position.x < a.position.x + a.size.width &&
+          a.position.y < b.position.y + b.size.depth &&
+          b.position.y < a.position.y + a.size.depth,
+      )
+      .map((b) => `${a.label} and ${b.label}`),
+  );
+const read = async (source: string) => {
+  const map = await parse(source);
+  const byName = new Map(map.nodes.map((node) => [node.label!.split("\n")[0]!, node]));
+  const get = (name: string): Box => byName.get(name)!;
+  return { map, get, on: (name: string) => map.nodes.find((node) => node.id === get(name).parent)?.label };
+};
+const right = (box: Box) => box.position.x + box.size.width;
+
+test("each VM has a row of its own, with its parts in order, outside the network", async () => {
+  const { source } = await azure(estate());
+  const { map, get, on } = await read(source);
+  expect(overlaps(map)).toEqual([]);
+  const names = ["vm-a", "vm-b", "vm-c"];
+  expect(new Set(names.map((name) => get(name).position.x)).size).toBe(1);
+  expect(new Set(names.map((name) => get(name).position.y)).size).toBe(3);
+  for (const name of names) {
+    const [nic, ip, os, data, ext] = ["nic", "ip", "os", "data", "ext"].map((part) => `${name}-${part}`);
+    // Disks in another group stand in it, so further off.
+    const disks = name === "vm-c" ? "rg-disks" : "rg-app";
+    const parts = disks === "rg-app" ? [nic!, ip!, os!, data!, ext!] : [nic!, ip!, ext!, os!, data!];
+    for (const part of parts) expect(get(part).position.y, part).toBe(get(name).position.y);
+    const across = parts.map((part) => get(part).position.x);
+    expect(across).toEqual([...across].sort((a, b) => a - b));
+    expect(across[0]).toBeGreaterThan(right(get("net")));
+    // Each in its own resource group, though the network is in another.
+    expect(on(`${name}-nic`)).toBe("rg-app");
+    expect(on(os!)).toBe(disks);
+    expect(map.links.filter((link) => link.from === get(name).id).map((link) => link.to)).toEqual(
+      expect.arrayContaining(parts.map((part) => get(part).id)),
+    );
+  }
+});
+
+test("parts of other things stand by them, and fittings that belong to nothing are counted", async () => {
+  const made = await azure(estate());
+  const { get, on } = await read(made.source);
+  expect(get("agw-ip").position.y).toBe(get("agw").position.y);
+  expect(get("plan").position.y).toBe(get("app").position.y);
+  expect(get("plan").position.x).toBeGreaterThan(right(get("app")));
+  expect(on("routes")).toBe("rg-net");
+  expect(made.source).not.toMatch(/loose-ip|unused-routes/);
+  expect(made.notes.leftOut).toEqual(
+    new Map([
+      ["microsoft.network/publicipaddresses", 1],
+      ["microsoft.network/routetables", 1],
+    ]),
+  );
+  const all = await azure(estate(), undefined, { all: true });
+  expect(all.source).toContain("loose-ip");
+  expect(all.source).toContain("unused-routes");
+  expect(overlaps((await read(all.source)).map)).toEqual([]);
+});
+
+test("everything else is in a row for each type, the types in order, below the rest", async () => {
+  const { get } = await read((await azure(estate())).source);
+  const rows = [["app"], ["kv-1", "kv-2"], ["spare-disk"], ["st-1", "st-2", "st-3"]];
+  const down = rows.map((names) => {
+    const ys = new Set(names.map((name) => get(name).position.y));
+    expect(ys.size, names.join()).toBe(1);
+    return [...ys][0]!;
+  });
+  // app-service, key-vault, managed-disk, storage-account.
+  expect(down).toEqual([...down].sort((a, b) => a - b));
+  expect(new Set(down).size).toBe(4);
+  expect(down[0]).toBeGreaterThan(get("vm-c").position.y);
+});
+
+test("an update moves nothing, and says how to have the diagram redrawn", async () => {
+  const made = await azure(estate());
+  const before = (await read(made.source)).map.nodes;
+  const said: string[] = [];
+  vi.spyOn(console, "error").mockImplementation((text) => void said.push(String(text)));
+  const output = join(at, "live.mariner");
+  await write(estate());
+  await run(["azure", at, "-o", output]);
+  await run(["azure", at, "-o", output]);
+  expect(said.join("\n")).not.toContain("--force");
+  await write(estate(["vm-0", "vm-a", "vm-b", "vm-c"]));
+  await run(["azure", at, "-o", output]);
+  expect(said.at(-2)).toMatch(/--force[^]*changed by hand/);
+
+  const updated = await azure(estate(["vm-0", "vm-a", "vm-b", "vm-c"]), made);
+  const after = new Map((await read(updated.source)).map.nodes.map((node) => [node.id, node.position]));
+  const origin = new Map(before.map((node) => [node.id, node.position]));
+  for (const { id, parent } of before) {
+    const from = (spots: typeof after) => [
+      spots.get(id)!.x - (parent ? spots.get(parent)!.x : 0),
+      spots.get(id)!.y - (parent ? spots.get(parent)!.y : 0),
+    ];
+    expect(from(after), id).toEqual(from(origin));
+  }
+});
+
+test("a diagram made with the old grid is still held in place", async () => {
+  const files = { ...estate(), "other-types": [], "web-apps": [] };
+  const made = await azure(files);
+  // As the grid wrote it: each placed beside the one before.
+  const source = made.source
+    .replace(/(storage-account-st-1 "st-1" \[[^\]]*)at: [\d,]+/, "$1at: 6,200")
+    .replace(/(storage-account-st-2 "st-2" \[[^\]]*)at: [\d,]+/, "$1right-of: storage-account-st-1, gap: 4")
+    .replace(/(storage-account-st-3 "st-3" \[[^\]]*)at: [\d,]+/, "$1right-of: storage-account-st-2, gap: 4");
+  const spot = async (text: string) => {
+    const { get } = await read(text);
+    return get("st-3").position.x - get("kv-1").position.x;
+  };
+  const gone = files["storage-accounts"].filter(({ name }) => name !== "st-2");
+  const updated = await azure({ ...files, "storage-accounts": gone }, { ...made, source });
+  expect(await spot(updated.source)).toBe(await spot(source));
+});

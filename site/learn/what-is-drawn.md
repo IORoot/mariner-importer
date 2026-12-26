@@ -22,6 +22,8 @@ These parts are **plumbing**. Plumbing isn't drawn, but it is read. The interfac
 
 [`--all`](/reference/command#all) draws it, for when you want to see everything.
 
+What is [read from a running Azure](/importers/azure#drawn) is different: plumbing that belongs to one thing, such as a virtual machine's network interface, is drawn beside it.
+
 ## Links and their direction {#links}
 
 Infrastructure code rarely says "A calls B". It says it sideways: a setting called `DATABASE_HOST` with the name of a server in it. The importer reads settings for names it knows, and draws a link for each one it finds.

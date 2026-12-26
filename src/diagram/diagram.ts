@@ -265,7 +265,8 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
     const recorded = before.nodes[key];
     if (!reading || !recorded?.parent || recorded.parent === parent || !unmoved.has(key)) return false;
     // Placed by hand is moved by the author.
-    if (splitAttributes(lineOf(key)!.attributes ?? "").some((one) => one.startsWith("at:"))) return false;
+    const byHand = (one: string) => one.startsWith("at:") && one !== `at: ${recorded.at}`;
+    if (splitAttributes(lineOf(key)!.attributes ?? "").some(byHand)) return false;
     if (groupBy === undefined) return isRegrouped;
     // Leaving a Platform with no Link to it would lose where it was, if that wasn't read this time.
     return reading.isWhole || wantedLinks.has(linkKey([key, recorded.parent]));
@@ -346,7 +347,7 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
     const entry = { type, label, ...(icon && { icon }) };
     const line = lineOf(key);
     if (recorded && !line) {
-      nodes[key] = { id: recorded.id, ...entry, ...(node.parent && { parent: node.parent }), deleted: true };
+      nodes[key] = { ...recorded, ...entry, ...(node.parent && { parent: node.parent }), deleted: true };
       changes.kept.push(said(node));
       continue;
     }
@@ -380,7 +381,7 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
       }
       if (isChanged) changes.changed.push(said(node));
       const on = stays ? recorded.parent : parent;
-      nodes[key] = { id: line.id, ...entry, ...(on && { parent: on }) };
+      nodes[key] = { id: line.id, ...entry, ...(on && { parent: on }), ...(recorded.at && { at: recorded.at }) };
       continue;
     }
     const id = freeId(node.idHint);

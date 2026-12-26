@@ -99,6 +99,12 @@ const summary = ({ record, changes, notes }: Imported, isUpdate: boolean): strin
     `${drawn(record.nodes)} nodes and ${drawn(record.links)} links.`,
     ...(isUpdate && !added.length && !removed.length && !changed.length ? ["Nothing has changed."] : []),
     ...list("Added", added),
+    // Only Azure's diagrams are arranged, and only when new.
+    ...(isUpdate && added.length && record.importType === "azure"
+      ? [
+          "What was added isn't arranged with the rest. --force redraws the diagram, and loses what you changed by hand.",
+        ]
+      : []),
     ...list("Removed", removed, mostRemoved),
     ...list("Changed", changed),
     ...list("Still left out, as you deleted them", kept),

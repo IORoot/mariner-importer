@@ -47,16 +47,23 @@ test("subscriptions, groups, networks and subnets, with each thing where it is",
     "nsg-unused": "RG-Spoke",
     "rg-shop": "Shop production",
     stshop: "rg-shop",
+    // Parts of the VM and the app.
+    "nic-web": "rg-shop",
+    "plan-shop": "rg-shop",
     "func-orders": "apps",
     "srch-shop": "rg-shop",
   });
   expect(source).toContain('azure-functions functions-func-orders "func-orders"');
   expect(source).toContain('rectangle searchservices-srch-shop "srch-shop\\nSearch service"');
-  expect(notes.plain).toEqual(new Map([["microsoft.search/searchservices", 1]]));
+  expect(notes.plain).toEqual(
+    new Map([
+      ["microsoft.search/searchservices", 1],
+      ["microsoft.web/serverfarms", 1],
+      ["microsoft.network/networkinterfaces", 1],
+    ]),
+  );
   expect(notes.leftOut).toEqual(
     new Map([
-      ["microsoft.network/networkinterfaces", 1],
-      ["microsoft.web/serverfarms", 1],
       // One NSG on two subnets, joined to both. One on the subnet it stands in needs no Link.
       ["security group links", 2],
     ]),
@@ -138,14 +145,14 @@ test("each kind of thing that says where it is stands there", async () => {
   expect(await joins(source)).toEqual(["nat --- inside"]);
 });
 
-test("fittings are drawn with --all, and a route table stands as an NSG does", async () => {
+test("a route table on a subnet is drawn, standing as an NSG does", async () => {
   const net = network("net", "inside");
   Object.assign((net as unknown as { subnets: { properties: object }[] }).subnets[0]!.properties, {
     routeTable: { id: id("Network/routeTables", "routes") },
   });
   await results({ "virtual-networks": [net], "other-types": [row("Network/routeTables", "routes")] });
-  expect((await importAzure(at)).notes.leftOut).toEqual(new Map([["microsoft.network/routetables", 1]]));
-  const { source } = await importAzure(at, { all: true });
+  const { source, notes } = await importAzure(at);
+  expect(notes.leftOut.size).toBe(0);
   expect(await standing(source)).toMatchObject({ routes: "inside" });
 });
 
@@ -360,6 +367,7 @@ test("things are joined where Azure joins them, once, the way the calls go", asy
     "net <--> other : Peering",
     "pe --> store",
     "store --> topic : Events",
+    "vm --- nic",
     "vm --> data",
     "vm --> os",
     "vpn <--> office : IPsec",
@@ -394,7 +402,7 @@ test("an application security group is joined to its members, and ids of what wa
   });
   const { source, notes } = await importAzure(at);
   expect(await standing(source)).toMatchObject({ asg: "rg" });
-  expect(await joins(source)).toEqual(["vm --- asg"]);
+  expect(await joins(source)).toEqual(["vm --- asg", "vm --- nic"]);
   expect(notes.leftOut.get("ids of things that weren't read")).toBe(2);
 });
 
@@ -424,10 +432,10 @@ test("security group and private DNS links are counted, unless asked for", async
     ],
   });
   const hidden = await importAzure(at);
-  expect(await joins(hidden.source)).toEqual([]);
+  expect(await joins(hidden.source)).toEqual(["vm --- nic"]);
   expect(hidden.notes.leftOut.get("security group links")).toBe(1);
   expect(hidden.notes.leftOut.get("private DNS links")).toBe(1);
-  const all = ["nsg --- vm", "zone --- net"];
+  const all = ["nsg --- vm", "vm --- nic", "zone --- net"];
   expect(await joins((await importAzure(at, { allLinks: true })).source)).toEqual(all);
   expect(await joins((await importAzure(at, { all: true })).source)).toEqual(expect.arrayContaining(["zone --- net"]));
 
@@ -441,7 +449,7 @@ test("security group and private DNS links are counted, unless asked for", async
   const wanted = named.results.find((one) => one.file === "network-security-groups.json");
   plan.results = plan.results.map((one) => (one.file === wanted?.file ? wanted : one));
   await writeFile(join(at, "plan.json"), JSON.stringify(plan));
-  expect(await joins((await importAzure(at)).source)).toEqual(["nsg --- vm"]);
+  expect(await joins((await importAzure(at)).source)).toEqual(["nsg --- vm", "vm --- nic"]);
 });
 
 test("a bastion that names only a virtual network stands in it", async () => {

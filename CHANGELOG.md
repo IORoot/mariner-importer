@@ -13,7 +13,7 @@ Built with Mariner.js 0.5.4.
 - Updates an Azure diagram, keeping your changes. Only what has really gone from Azure is removed, not what wasn't read, and nothing already there moves.
 - Shows which Azure apps and virtual machines may use which services, from their role assignments, with `--all-links`.
 - Draws part of an Azure folder, with `--types`, `--resource-group` and `--subscription` or by unticking from a list, and draws a fitting chosen by name.
-- Stands things from Azure that have no links in a grid, instead of one long column, in a new diagram.
+- Arranges a new Azure diagram to be read across: each virtual machine in a row with its network interface, public IP, disks and extensions, other parts beside what they belong to, and a row for each type of everything else.
 - Groups an Azure diagram by resource group instead of by network, with `--group-by resource-group`, and moves what is there when you change it.
 
 ### Bug fixes

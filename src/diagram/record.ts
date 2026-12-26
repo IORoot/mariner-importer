@@ -7,6 +7,8 @@ export interface RecordedNode {
   readonly label: string;
   readonly parent?: string;
   readonly icon?: string;
+  /** Where the importer put it, as `x,y`: an `at` that says otherwise is the author's. */
+  readonly at?: string;
   /** The author took it out, so it stays out. */
   readonly deleted?: true;
 }

@@ -232,7 +232,7 @@ For something that can't be sure it read everything, as [Azure](/importers/azure
 
 <<< @/examples/out/signature-ImportedNode.ts
 
-One node. `type` is a Mariner [entity type](https://ioroot.github.io/mariner-docs/syntax/entity-types). A `parent` has to come before the nodes on it: see [Platforms and objects](/learn/what-is-drawn#platforms).
+One node. `type` is a Mariner [entity type](https://ioroot.github.io/mariner-docs/syntax/entity-types). `partOf` is the key of the node it belongs to and is drawn beside. A `parent` has to come before the nodes on it: see [Platforms and objects](/learn/what-is-drawn#platforms).
 
 ### `ImportedLink` {#ImportedLink}
 

@@ -68,7 +68,7 @@ test("types, resource groups and subscriptions narrow what is drawn from a folde
   const vms = await importAzure(at, { types: ["vm"] });
   expect(drawn(vms.source)).toEqual(["vm-a"]);
   // What places it is still read.
-  expect(vms.source).toMatch(/azure-subnet subnet-web "web" \{\n *azure-vm /);
+  expect(vms.source).toMatch(/azure-subnet subnet-web "web" [^{\n]*\{\n *azure-vm /);
   expect(drawn((await importAzure(at, { resourceGroups: ["RG-Data"] })).source)).toEqual(["lake"]);
   const lab = await importAzure(at, { subscriptions: [OTHER.toUpperCase()] });
   expect(drawn(lab.source)).toEqual(["far"]);
@@ -78,7 +78,8 @@ test("types, resource groups and subscriptions narrow what is drawn from a folde
 });
 
 test("a fitting chosen by name is drawn, from a folder or from the commands", async () => {
-  expect(drawn((await importAzure(at)).source)).not.toContain("nic-a");
+  // The interface is a Part, so drawn with its VM; the address belongs to nothing.
+  expect(drawn((await importAzure(at)).source)).not.toContain("ip-a");
   expect(drawn((await importAzure(at, { types: ["nic"] })).source)).toEqual(["nic-a"]);
   expect(drawn((await importAzure(at, { types: ["microsoft.network/publicIPAddresses"] })).source)).toEqual(["ip-a"]);
   await azure({ types: ["nic", "microsoft.network/publicipaddresses"] });
@@ -120,9 +121,9 @@ test("at a terminal, types and resource groups are listed with counts, all ticke
   const all = await typed("\n");
   expect(all.shown).toContain("[x] microsoft.storage/storageaccounts (3)");
   expect(all.shown).toContain("[x] rg-shop (2)");
-  // Fittings aren't drawn, so aren't listed.
+  // Fittings that may not be drawn aren't listed.
   expect(all.shown).not.toContain("networkinterfaces");
-  expect(drawn(all.source)).toEqual(["vm-a", "store", "lake", "far"]);
+  expect(drawn(all.source)).toEqual(["vm-a", "store", "lake", "far", "nic-a"]);
   const number = (text: string) => new RegExp(`(\\d+) \\[x\\] ${text} `).exec(all.shown)![1];
   const some = await typed(`${number("microsoft.compute/virtualmachines")} ${number("rg-data")}\n\n`);
   expect(some.shown).toContain("[ ] rg-data (1)");
@@ -132,6 +133,6 @@ test("at a terminal, types and resource groups are listed with counts, all ticke
 test("nothing is asked with options or without a terminal, and leaving the list draws nothing", async () => {
   expect((await typed("", ["--types", "vm"])).shown).toBe("");
   await run(["azure", at, "-o", join(at, "ci.mariner")]);
-  expect(drawn(await readFile(join(at, "ci.mariner"), "utf8"))).toEqual(["vm-a", "store", "lake", "far"]);
+  expect(drawn(await readFile(join(at, "ci.mariner"), "utf8"))).toEqual(["vm-a", "store", "lake", "far", "nic-a"]);
   await expect(typed("")).rejects.toThrow("nothing was drawn");
 });
