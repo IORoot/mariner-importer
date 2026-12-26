@@ -117,8 +117,11 @@ const resourcesIn = (text: string, path: string): YamlMap[] => {
     .filter((one) => asText(one.kind) && asText(one.apiVersion));
 };
 
-const read = async (here: string, { kind, path, files }: Found, options: RootOptions): Promise<Root> => {
-  const name = relative(here, path).replaceAll("\\", "/") || ".";
+const read = async (here: string, found: Found, all: readonly Found[], options: RootOptions): Promise<Root> => {
+  const { kind, path, files } = found;
+  // Loose manifests are named after the folder they are all in, which may have a kustomization of its own.
+  const isShared = kind === "manifests" && all.some((one) => one !== found && one.path === path);
+  const name = isShared ? "Other manifests" : relative(here, path).replaceAll("\\", "/") || ".";
   const shown = name === "." ? basename(path) : name;
   if (kind !== "manifests") {
     const text = await (kind === "chart" ? chart(path, shown, options) : overlay(path, shown));
@@ -193,5 +196,5 @@ export const readRoots = async (path: string, options: RootOptions): Promise<Roo
   if (!found.length) throw new ImportError(`There are no Kubernetes manifests, charts or kustomizations in ${path}.`);
   if ((options.valueFiles ?? options.set) && !found.some((one) => one.kind === "chart"))
     throw new ImportError("--values and --set are for Helm charts, and there is none here.");
-  return Promise.all(found.map((one) => read(here, one, options)));
+  return Promise.all(found.map((one) => read(here, one, found, options)));
 };

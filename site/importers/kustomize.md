@@ -34,7 +34,7 @@ To draw one environment, name its overlay with [`--root`](/reference/command#roo
 Give the parent folder and `--root`, rather than the overlay's own folder. You can then add other overlays to the same diagram later without losing your changes.
 :::
 
-A folder with a `kustomization.yaml` that nothing else uses is drawn too, even if you think of it as a base. A folder of loose manifests that no kustomization uses is drawn as [manifests](/importers/kubernetes).
+A folder with a `kustomization.yaml` that nothing else uses is drawn too, even if you think of it as a base. A folder of loose manifests that no kustomization uses is drawn as [manifests](/importers/kubernetes). If the folder you import has a kustomization of its own, those stand in a zone called *Other manifests*.
 
 ## Options
 

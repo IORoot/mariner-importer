@@ -159,23 +159,37 @@ const indented = (lines: readonly Line[], indent: string): Line[] => {
   return [...lines];
 };
 
-/** Gives the old record the keys that `moved` blocks have since given things. */
+/** A key without the Platform that sets it apart from the same thing on others. */
+const withoutPlace = (key: string) => key.split(" @ ")[0]!;
+
+/** Gives the old record the keys that things have now, if `moved` or where they stand says they are the same. */
 const carried = (record: ImportRecord, { moved, nodes }: Infrastructure): ImportRecord => {
-  if (!moved.size) return record;
   const wanted = new Set(nodes.map((node) => node.key));
-  const rename = (key: string): string => {
-    for (const [from, to] of moved) {
-      const isIt = key === from || (key.startsWith(from) && /^[.[ ]/.test(key.slice(from.length)));
-      const next = isIt ? to + key.slice(from.length) : key;
-      if (isIt && !wanted.has(key) && wanted.has(next)) return next;
-    }
-    return key;
-  };
+  const taken = new Set(Object.keys(record.nodes).filter((key) => wanted.has(key)));
+  const names = new Map<string, string>();
+  const nameOf = (key: string) => names.get(key) ?? key;
+  // A Platform comes before what stands on it here too, so its new key is known by then.
+  for (const [key, { parent }] of Object.entries(record.nodes)) {
+    if (wanted.has(key)) continue;
+    const might = [key];
+    for (const [from, to] of moved)
+      if (key === from || (key.startsWith(from) && /^[.[ ]/.test(key.slice(from.length))))
+        might.push(to + key.slice(from.length));
+    const things = new Set(might.map(withoutPlace));
+    const place = parent && nameOf(parent);
+    const next =
+      might.find((one) => wanted.has(one) && !taken.has(one)) ??
+      nodes.find((one) => things.has(withoutPlace(one.key)) && one.parent === place && !taken.has(one.key))?.key;
+    if (next === undefined) continue;
+    names.set(key, next);
+    taken.add(next);
+  }
+  if (!names.size) return record;
   const renamed = Object.entries(record.nodes).map(([key, node]) => {
-    return [rename(key), { ...node, ...(node.parent && { parent: rename(node.parent) }) }] as const;
+    return [nameOf(key), { ...node, ...(node.parent && { parent: nameOf(node.parent) }) }] as const;
   });
   const links = Object.entries(record.links).map(
-    ([key, link]) => [key.split(" & ").map(rename).sort().join(" & "), link] as const,
+    ([key, link]) => [key.split(" & ").map(nameOf).sort().join(" & "), link] as const,
   );
   return { ...record, nodes: Object.fromEntries(renamed), links: Object.fromEntries(links) };
 };
@@ -267,9 +281,14 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
       }
       if (line.type === recorded.type && recorded.type !== type) {
         line.type = type;
-        const others = splitAttributes(line.attributes ?? "").filter(
-          (one) => one && !(recorded.icon && one === iconAttribute(recorded.icon)),
-        );
+        isChanged = true;
+      }
+      const attributes = splitAttributes(line.attributes ?? "").filter(Boolean);
+      const isOurs = recorded.icon
+        ? attributes.includes(iconAttribute(recorded.icon))
+        : !attributes.some((one) => one.startsWith("icon:"));
+      if (recorded.icon !== icon && isOurs) {
+        const others = attributes.filter((one) => !recorded.icon || one !== iconAttribute(recorded.icon));
         line.attributes = [...others, ...(icon ? [iconAttribute(icon)] : [])].join(", ") || undefined;
         isChanged = true;
       }

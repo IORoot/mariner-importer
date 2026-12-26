@@ -25,6 +25,29 @@ You gave one Compose file to import. Those options are for a folder.
 **--values and --set are for Helm charts, and there is none here.**\
 The folder has manifests or overlays, but no `Chart.yaml`. Check the folder.
 
+## About Azure commands
+
+**"*type*" isn't a type. Give Azure's name, such as microsoft.compute/virtualmachines, or one of: *names*.**\
+The value given to [`--types`](/reference/command#types) is neither a short name nor an Azure type.
+
+**"*value*" isn't a subscription id. It looks like 00000000-0000-0000-0000-000000000000: names can't be looked up.**\
+[`--subscription`](/reference/command#subscription) takes the id, which `az account list` shows.
+
+**"*name*" can't be the name of a resource group.**\
+Azure allows letters, numbers, `_`, `-`, `.` and brackets, and no `.` at the end.
+
+***folder* already holds *files*. Give another folder, or --force to replace them.**\
+There are results there from an earlier run, or a `commands.sh` that the importer didn't write.
+
+**azure needs --commands \<folder\>.**\
+Writing the commands is all `azure` does so far.
+
+**Drawing a folder of Azure results isn't built yet. --commands \<folder\> is.**\
+Give [`--commands`](/reference/command#commands) instead of a folder to read.
+
+**--*option* doesn't apply to --commands.**\
+`--output`, `--root`, `--all` and `--all-links` are about diagrams, and none is drawn.
+
 ## About the diagram
 
 ***file* wasn't made by an import, or has lost *file*.import.json. Use --force to replace it.**\
@@ -52,6 +75,9 @@ The path is wrong, or is a file. Terraform is imported by the folder. A path giv
 
 **There are no .tf files in *path*.**\
 Folders called `examples`, `tests` or `fixtures` are skipped. Name one with [`--root`](/reference/command#root) to import it anyway.
+
+***path* has no resources or modules, so there is nothing to draw.**\
+The folder has no Terraform that makes anything, so an update would have emptied the diagram. Check the path, or the one given to [`--root`](/reference/command#root).
 
 **There is no variables file at *path*.**\
 The path given to [`--var-file`](/importers/terraform#var-file) is from the folder you are in.

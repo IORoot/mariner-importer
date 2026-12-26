@@ -9,6 +9,8 @@ export type { TerraformOptions } from "./workspace.ts";
 
 const OTHER_CLOUDS: Readonly<Record<string, string>> = { aws: "AWS", google: "Google Cloud" };
 
+const withoutKeys = (address: string) => address.replace(/\[("(\\.|[^"\\])*"|\d+)\]/g, "");
+
 /** Reads a folder of Terraform. It runs nothing and fetches nothing. */
 export const readTerraform = async (path: string, options: TerraformOptions = {}): Promise<Infrastructure> => {
   const workspace = await Workspace.open(resolve(path), options, verifiedModuleType);
@@ -33,5 +35,7 @@ export const readTerraform = async (path: string, options: TerraformOptions = {}
     const at = (address: string) => (root.name === "." ? address : `${root.name}//${address}`);
     return root.module.moved().map(([from, to]) => [at(from), at(to)] as const);
   });
-  return { importType: "terraform", ...drawn, moved: new Map(moved), notes: { warnings, leftOut, plain } };
+  // Objects are known by their block, so without the keys of its instances.
+  const blocks = moved.map(([from, to]) => [withoutKeys(from), withoutKeys(to)] as const);
+  return { importType: "terraform", ...drawn, moved: [...moved, ...blocks], notes: { warnings, leftOut, plain } };
 };

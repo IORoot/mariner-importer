@@ -1,6 +1,6 @@
 /** Docker Compose, Kubernetes manifests, Helm charts and Kustomize overlays in, Mariner text out. */
 import { execFileSync } from "node:child_process";
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -279,3 +279,37 @@ test("manifests may be JSON", async () => {
   expect(source).toContain('cache one "one"');
   expect(source).toContain('cache two "two"');
 });
+
+test("a new image brings its own icon, unless the author chose one", async () => {
+  const folder = await copyOf("stacks");
+  const use = (image: string) => writeFile(join(folder, "compose.yaml"), `services:\n  db:\n    image: ${image}\n`);
+  const options = { roots: ["."] };
+  const icons = (source: string) => [...source.matchAll(/simpleicons\.org\/(\w+)/g)].map(([, icon]) => icon);
+  await use("postgres");
+  const first = await importCompose(folder, options);
+  await use("mysql");
+  const second = await importCompose(folder, options, first);
+  expect(icons(second.source)).toEqual(["mysql"]);
+  await use("redis");
+  expect(icons((await importCompose(folder, options, second)).source)).toEqual(["redis"]);
+  const chosen = { ...second, source: second.source.replace("org/mysql", "org/percona") };
+  expect(icons((await importCompose(folder, options, chosen)).source)).toEqual(["percona"]);
+});
+
+test.runIf(isInstalled("kubectl", "version", "--client"))(
+  "loose manifests below a kustomization are a root of their own",
+  async () => {
+    const folder = await copyOf("remote");
+    const pod = (image: string) =>
+      `apiVersion: v1\nkind: Pod\nmetadata:\n  name: same\nspec:\n  containers:\n    - image: ${image}\n`;
+    await writeFile(join(folder, "kustomization.yaml"), "resources: [pod.yaml]\n");
+    await writeFile(join(folder, "pod.yaml"), pod("redis"));
+    await mkdir(join(folder, "more"));
+    await writeFile(join(folder, "more", "pod.yaml"), pod("postgres"));
+    const { source } = await importKubernetes(folder);
+    await parse(source);
+    expect(source).toContain('"Other manifests"');
+    expect(source).toMatch(/cache \S+ "same"/);
+    expect(source).toMatch(/database \S+ "same"/);
+  },
+);

@@ -4,7 +4,7 @@ import { within } from "../evaluate.ts";
 import { Resource } from "../resource.ts";
 import { isList, isMap, known, type Reference, textOf, type Value } from "../value.ts";
 import type { Root, Workspace } from "../workspace.ts";
-import { azureType, type Kind, kindOf, productName } from "./types.ts";
+import { azureType, type Kind, kindOf, lookupType, productName } from "./types.ts";
 
 /** A Node while it is being worked out. */
 interface Drawn {
@@ -332,7 +332,7 @@ class Drawing {
       textOf(resource.attribute("resource_group_name")) ??
       (type === SUBNET ? textOf(network()?.attribute("resource_group_name")) : undefined);
     if (!group) return undefined;
-    if (type !== SUBNET) return `${this.kind(resource).type}|${group}|${name}`.toLowerCase();
+    if (type !== SUBNET) return `${lookupType(type)}|${group}|${name}`.toLowerCase();
     const inside = textOf(resource.attribute("virtual_network_name")) ?? textOf(network()?.attribute("name"));
     return inside ? `${type}|${group}|${inside}|${name}`.toLowerCase() : undefined;
   }

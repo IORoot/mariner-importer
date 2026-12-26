@@ -31,7 +31,7 @@ folder ──▶ import type ──▶ Infrastructure ──▶ diagram ──�
 
 An import type has to keep to these. Nothing checks them for you.
 
-- **A key stays the same** from one import to the next. It is the only way an update finds a node again, and with it [your changes](/learn/keeping-up-to-date#your-changes). [Import record](/reference/import-record#keys) shows what keys look like.
+- **A key stays the same** from one import to the next. It is the only way an update finds a node again, and with it [your changes](/learn/keeping-up-to-date#your-changes). [Import record](/reference/import-record#keys) shows what keys look like. One thing drawn on several platforms has ` @ ` and the platform's key at the end, so that an update can match each of them.
 - **No two nodes have the same key.**
 - **A platform comes before whatever stands on it.**
 - **A new key for an old thing is in `moved`**, from the old key to the new one.

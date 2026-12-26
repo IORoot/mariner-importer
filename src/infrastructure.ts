@@ -2,7 +2,10 @@
 
 /** A thing to draw. */
 export interface ImportedNode {
-  /** What it is called in the imported code. It must stay the same from one import to the next. */
+  /**
+   * What it is called in the imported code. It must stay the same from one import to the next. The same thing on
+   * several Platforms has ` @ ` and the Platform's key after it on each.
+   */
   readonly key: string;
   /** The Mariner Entity type. */
   readonly type: string;
@@ -35,8 +38,8 @@ export interface Infrastructure {
   /** Every Platform comes before what stands on it. */
   readonly nodes: readonly ImportedNode[];
   readonly links: readonly ImportedLink[];
-  /** Old key to new, for what the code says has been renamed. */
-  readonly moved: ReadonlyMap<string, string>;
+  /** Old key to new, for what the code says has been renamed. The first that gives a key in `nodes` is used. */
+  readonly moved: ReadonlyMap<string, string> | readonly (readonly [from: string, to: string])[];
   readonly notes: Notes;
 }
 

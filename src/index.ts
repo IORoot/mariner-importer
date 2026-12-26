@@ -6,6 +6,7 @@ import { ImportError, type Infrastructure, type Notes } from "./infrastructure.t
 import { type KubernetesOptions, readKubernetes } from "./kubernetes/index.ts";
 import { readTerraform, type TerraformOptions } from "./terraform/index.ts";
 
+export { type AzureCommandOptions, azureCommands } from "./azure/commands.ts";
 export { type ComposeOptions, readCompose } from "./compose/index.ts";
 export type { Changes, Diagram, WrittenDiagram } from "./diagram/diagram.ts";
 export { type ImportRecord, readRecord, writeRecord } from "./diagram/record.ts";
