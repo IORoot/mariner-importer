@@ -11,6 +11,7 @@ import {
   type LinkLine,
   type NodeLine,
   readLine,
+  rerouted,
   splitAttributes,
   unplace,
   unrouted,
@@ -55,7 +56,13 @@ const asId = (text: string): string => {
 const iconAttribute = (icon: string) => `icon: https://cdn.simpleicons.org/${icon} on top`;
 
 /** Green and red are kept for allow and deny. */
-const COLOURS: Record<LinkMeaning, string> = { part: "#2563eb", guards: "#6b7280", certificate: "#7c3aed" };
+const COLOURS: Record<LinkMeaning, string> = {
+  part: "#2563eb",
+  guards: "#6b7280",
+  certificate: "#7c3aed",
+  allows: "#16a34a",
+  denies: "#dc2626",
+};
 
 const linkText = (
   id: string,
@@ -69,7 +76,9 @@ const linkText = (
 ) => {
   const said = label === undefined ? "" : /^[\w][\w /-]*$/.test(label) ? ` : ${label}` : ` : "${asLabel(label)}"`;
   const colour = meaning ? `color: ${COLOURS[meaning]}, ` : "";
-  return `${from} ${operator} ${to}${said} [${colour}id: ${id}]`;
+  // Moving arrows on a deny Link would look like traffic getting through.
+  const still = meaning === "allows" || meaning === "denies" ? "traffic: none, " : "";
+  return `${from} ${operator} ${to}${said} [${colour}${still}id: ${id}]`;
 };
 
 class Page {
@@ -453,18 +462,22 @@ export const writeDiagram = (infrastructure: Infrastructure, existing?: Diagram)
   for (const { key, from, to, operator, label, meaning } of infrastructure.links) {
     const [start, end] = [idOf.get(from), idOf.get(to)];
     const recorded = before.links[key];
-    const entry = { operator, ...(label !== undefined && { label }) };
+    const entry = { operator, ...(label !== undefined && { label }), ...(meaning && { meaning }) };
     const line = recorded && page.link(recorded.id);
     if (recorded && line && start && end) {
       if (reading && !reading.isWhole) {
         links[key] = recorded;
         continue;
       }
-      const same = recorded.operator === operator && recorded.label === label;
+      // Records from before meanings were kept can't say it has changed.
+      const was = { ...recorded, meaning: recorded.meaning ?? meaning };
+      const same = recorded.operator === operator && recorded.label === label && was.meaning === meaning;
       const direction = line.from === start ? [start, end] : [end, start];
       // Only a line that is just as it was written is written again.
-      if (!same && line.text.trim() === linkText(recorded.id, direction[0]!, direction[1]!, { ...recorded, meaning })) {
-        line.text = linkText(recorded.id, start, end, { ...entry, meaning });
+      if (!same && unrouted(line.text).trim() === linkText(recorded.id, direction[0]!, direction[1]!, was)) {
+        const text = linkText(recorded.id, start, end, { ...entry, meaning });
+        // A route has a direction, so one that now runs the other way is left to Mariner.
+        line.text = line.from === start ? rerouted(text, line.text) : text;
         changes.changed.push(`${start} ${operator} ${end}`);
       }
       links[key] = { id: recorded.id, ...entry };

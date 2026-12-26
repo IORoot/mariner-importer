@@ -71,6 +71,25 @@ const keyOf = (id: unknown): string | undefined => asText(id)?.toLowerCase();
 const idOf = (reference: unknown) => keyOf(asRow(reference).id);
 const properties = (row: unknown) => asRow(asRow(row).properties);
 
+/** One address, written alone or as a range of one; a range or a service tag is none. */
+const addressOf = (value: unknown): string | undefined =>
+  // Not `node:net`: nothing here may be able to open a connection.
+  /^((?:\d{1,3}\.){3}\d{1,3})(?:\/32)?$|^([\da-f]*:[\da-f:]+)(?:\/128)?$/
+    .exec(asText(value)?.toLowerCase() ?? "")
+    ?.slice(1)
+    .find(Boolean);
+/** The single addresses a rule names on one side. */
+const addressesIn = (one: unknown, several: unknown): string[] =>
+  [one, ...(Array.isArray(several) ? several : [])].flatMap((value) => addressOf(value) ?? []);
+
+/** Which way a rule goes, what it says, and the single addresses it names at each end. */
+interface RuleNames {
+  readonly meaning: "allows" | "denies" | undefined;
+  readonly way: string;
+  readonly sources: readonly string[];
+  readonly destinations: readonly string[];
+}
+
 /** A group's rules, highest priority first, each said without its addresses. Built-in ones aren't asked for. */
 const rulesOf = (group: Row) =>
   asRows(group.rules)
@@ -84,7 +103,15 @@ const rulesOf = (group: Row) =>
       const said = [asText(access), ports === "*" ? "any port" : ports, way].filter(Boolean).join(" ");
       const order = typeof priority === "number" ? priority : Number.MAX_SAFE_INTEGER;
       const number = typeof priority === "number" ? `${priority} ` : "";
-      return [{ name, order, label: `${clean(said)}\n${number}${clean(name)}` }];
+      const { sourceAddressPrefix, sourceAddressPrefixes } = properties(one);
+      const { destinationAddressPrefix, destinationAddressPrefixes } = properties(one);
+      const names: RuleNames = {
+        meaning: access === "Allow" ? "allows" : access === "Deny" ? "denies" : undefined,
+        way,
+        sources: addressesIn(sourceAddressPrefix, sourceAddressPrefixes),
+        destinations: addressesIn(destinationAddressPrefix, destinationAddressPrefixes),
+      };
+      return [{ name, order, names, label: `${clean(said)}\n${number}${clean(name)}` }];
     })
     .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
 /** A firewall policy's own rules, lowest number first as Azure runs them, then its managed rule sets. */
@@ -342,6 +369,8 @@ export const drawAzure = (
   let hasNoRules = false;
   let hasNoPolicyRules = false;
   let hasNoVaults = false;
+  /** What each security group rule names, by its key. */
+  const named: { key: string; group: string; rule: RuleNames }[] = [];
   const kinds = new Map<string, Kind>();
   /** The Nodes each Part is drawn beside. */
   const parts = new Map<string, string[]>();
@@ -381,11 +410,12 @@ export const drawAzure = (
     // Results from before rules were asked for don't have the column at all.
     if (armType === NSG && !("rules" in row)) hasNoRules = true;
     if (armType === WAF_POLICY && !("customRules" in row)) hasNoPolicyRules = true;
-    const rules =
+    const rules: { part: string; name: string; label: string; names?: RuleNames }[] =
       armType === NSG
         ? rulesOf(row).map((rule) => ({ ...rule, part: `securityrules/${rule.name}` }))
         : policyRulesOf(row);
-    for (const rule of rules)
+    for (const rule of rules) {
+      if (rule.names) named.push({ key: `${key}/${rule.part.toLowerCase()}`, group: key, rule: rule.names });
       add({
         key: `${key}/${rule.part.toLowerCase()}`,
         type: "rectangle",
@@ -393,6 +423,7 @@ export const drawAzure = (
         idHint: `rule-${nameOf(row)}-${rule.name}`,
         parent: key,
       });
+    }
   }
 
   const unreadIds = new Set<string>();
@@ -535,6 +566,64 @@ export const drawAzure = (
     // An update is told of the subnet too, so that a Link to it stays when a machine arrives.
     for (const id of found) if (everyEnd || !covered.has(`${key} ${id}`)) join(key, id);
   }
+  /** The private addresses of each drawn VM, and the network each is in. */
+  const addresses: { vm: string; address: string; network: string }[] = [];
+  for (const [card, vm] of owners) {
+    const nic = things.get(card);
+    if (nic?.armType !== INTERFACE || things.get(vm)?.armType !== MACHINE || !nodes.has(vm)) continue;
+    for (const one of asRows(nic.row.ipConfigurations)) {
+      const address = addressOf(properties(one).privateIPAddress);
+      const network = idOf(properties(one).subnet)?.replace(/\/subnets\/[^/]+$/, "");
+      if (address && network) addresses.push({ vm, address, network });
+    }
+  }
+  const peers = new Map<string, Set<string>>();
+  for (const [key, { row, armType }] of things) {
+    if (armType !== NETWORK) continue;
+    for (const one of asRows(row.peerings)) {
+      const other = idOf(properties(one).remoteVirtualNetwork);
+      if (!other) continue;
+      peers.set(key, (peers.get(key) ?? new Set()).add(other));
+      peers.set(other, (peers.get(other) ?? new Set()).add(key));
+    }
+  }
+  /** A rule that names VMs stands once for each, joined to it. */
+  for (const { key, group, rule } of named) {
+    const { meaning, way, sources, destinations } = rule;
+    if (!meaning || !way) continue;
+    const guarded = new Set(
+      [...links.values()].flatMap(({ from, to, meaning }) =>
+        meaning === "guards" && (from === group || to === group) ? [from === group ? to : from] : [],
+      ),
+    );
+    const own = addresses.filter((one) => guarded.has(one.vm));
+    const networks = new Set([
+      ...own.map((one) => one.network),
+      ...asRows(things.get(group)!.row.subnets).flatMap((one) => keyOf(one.id)?.replace(/\/subnets\/[^/]+$/, "") ?? []),
+    ]);
+    /** The guarded side means only what the group guards. */
+    const inside = (address: string) => own.flatMap((one) => (one.address === address ? [one.vm] : []));
+    /** The other side means the one VM with the address in a network, or a peer of it; two are no answer. */
+    const reached = (address: string) =>
+      [...networks].flatMap((network) => {
+        const near = new Set([network, ...(peers.get(network) ?? [])]);
+        const found = new Set(
+          addresses.flatMap((one) => (one.address === address && near.has(one.network) ? [one.vm] : [])),
+        );
+        return found.size === 1 ? [...found] : [];
+      });
+    const into = destinations.flatMap(way === "in" ? inside : reached);
+    const outOf = sources.flatMap(way === "in" ? reached : inside);
+    if (!into.length && !outOf.length) continue;
+    const node = nodes.get(key)!;
+    nodes.delete(key);
+    for (const vm of new Set([...into, ...outOf])) {
+      const copy = add({ ...node, key: `${key} @ ${vm}`, about: vm });
+      const [from, to] = into.includes(vm) ? [copy, vm] : [vm, copy];
+      link(from, to, "-->", undefined, false, false, meaning);
+    }
+  }
+
   /** The things that hold each identity, by its id. One shared by several is held by each. */
   const holders = new Map<string, string[]>();
   for (const [key, { row }] of things) {

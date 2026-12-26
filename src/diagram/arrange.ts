@@ -1,7 +1,8 @@
 /**
  * Places everything in a new diagram with `at`. In each Platform, security groups stand on the left, each level with what it
  * guards, then the Platforms and VMs, each Part stands in its owner's row to the right of them, and everything else is in rows below,
- * one for each type. A security group's rules are a list on it. Then routes the Links that are to share a line.
+ * one for each type. A security group's rules are a list on it, but those `about` something stand in its row. Then
+ * routes the Links that are to share a line.
  */
 import { parse } from "mariner-js";
 import type { Infrastructure, ImportedNode } from "../infrastructure.ts";
@@ -22,6 +23,14 @@ const UNDER = 3;
 const ASIDE = 20;
 /** Between the rules in a list: any nearer and Mariner hides some of their labels, which are two lines. */
 const LISTED = 6;
+/** From one rule in a row to the next: the depth of one and `LISTED`. */
+const PITCH = 12;
+/**
+ * How far below the top of what they are about the Links of its rules come in: the first straight across, and none at
+ * the middle, where a guard's trunk does.
+ */
+// shortcut: with more than six rules on one thing the last lanes run over each other; space them finer if that happens.
+const LANES = [3, 4, 6, 7, 8, 9];
 
 /** Everything on these is stacked. */
 const NETWORK = /^azure-(vnet|subnet)$/;
@@ -95,13 +104,7 @@ const routeGuards = async (lines: Line[], { nodes, links }: Infrastructure, reco
     if (type !== "azure-vm" && type !== "azure-subnet" && byKey.get(parent ?? "")?.type !== "azure-subnet") continue;
     trunks.set(guard, [...(trunks.get(guard) ?? []), { id: record.links[key]!.id, target, isFromTarget }]);
   }
-  /** The left of the outermost network a thing is in, or its own. */
-  const leftOf = (key: string): number => {
-    let found = key;
-    for (let at = byKey.get(key)!.parent; at; at = byKey.get(at)!.parent)
-      if (NETWORK.test(byKey.get(at)!.type)) found = at;
-    return boxOf(found).x;
-  };
+  const leftOf = (key: string) => networkLeft(byKey, boxOf, key);
   const corridors: number[] = [];
   for (const [index, [guard, own]] of [...trunks].entries()) {
     const box = boxOf(guard);
@@ -144,6 +147,61 @@ const routeGuards = async (lines: Line[], { nodes, links }: Infrastructure, reco
       const [first, last] = [over === undefined ? side : "top", "left"] as const;
       line.text = isFromTarget ? routed(line.text, last, first, via.reverse()) : routed(line.text, first, last, via);
     }
+  }
+};
+
+/** The left of the outermost network a thing is in, or its own. */
+const networkLeft = (byKey: ReadonlyMap<string, ImportedNode>, boxOf: (key: string) => Rect, key: string): number => {
+  let found = key;
+  for (let at = byKey.get(key)!.parent; at; at = byKey.get(at)!.parent)
+    if (NETWORK.test(byKey.get(at)!.type)) found = at;
+  return boxOf(found).x;
+};
+
+/**
+ * Each rule in a row runs right, turns in the room left of the networks and comes in to the left of what it is about
+ * on a lane of its own. The lower the rule, the further right it turns, so that none cross.
+ */
+const routeRules = async (
+  lines: Line[],
+  { nodes, links }: Infrastructure,
+  record: ImportRecord,
+  /** Where in its row each routed rule stands, and how many stand there. */
+  rows: ReadonlyMap<string, { readonly slot: number; readonly of: number }>,
+  /** The room the guards' trunks take. */
+  trunks: number,
+) => {
+  const byKey = new Map(nodes.map((node) => [node.key, node]));
+  const boxes = new Map(
+    (await parse(withoutLinks(lines.map(writeLine)))).nodes.map((node) => [
+      node.id,
+      { ...node.position, ...node.size },
+    ]),
+  );
+  const boxOf = (key: string) => boxes.get(record.nodes[key]!.id)!;
+  for (const { key, from, to, meaning } of links) {
+    if (meaning !== "allows" && meaning !== "denies") continue;
+    const isFromRule = byKey.get(from)!.about === to;
+    const [rule, target] = isFromRule ? [from, to] : [to, from];
+    const row = rows.get(rule);
+    if (!row || byKey.get(rule)!.about !== target) continue;
+    const [box, end] = [boxOf(rule), boxOf(target)];
+    const start = box.y + Math.floor(box.depth / 2);
+    const lane = end.y + LANES[Math.min(row.slot, LANES.length - 1)]!;
+    const turn = networkLeft(byKey, boxOf, target) - trunks - LANE * (row.of - row.slot);
+    const via = [
+      ...(start === lane
+        ? []
+        : [
+            { x: turn, y: start },
+            { x: turn, y: lane },
+          ]),
+      { x: end.x - 1, y: lane },
+    ];
+    const line = lines.find((one): one is LinkLine => one.kind === "link" && one.id === record.links[key]!.id)!;
+    line.text = isFromRule
+      ? routed(line.text, "right", "left", via)
+      : routed(line.text, "left", "right", via.reverse());
   }
 };
 
@@ -213,7 +271,23 @@ export const arrange = async (written: WrittenDiagram, infrastructure: Infrastru
     const [guard, target] = byKey.get(from)!.type === "azure-nsg" ? [from, to] : [to, from];
     guarded.set(guard, [...(guarded.get(guard) ?? []), target]);
   }
-  const lanes = LANE * (guarded.size + 1);
+  const trunks = LANE * (guarded.size + 1);
+
+  /**
+   * The rules to stand in a row: those on a guard that shares a Platform with what they are about, in the order they
+   * come. One on a guard elsewhere stays in its list.
+   */
+  const inRow = new Map<string, ImportedNode[]>();
+  for (const node of nodes) {
+    const guard = node.about === undefined ? undefined : byKey.get(node.parent!)!;
+    if (guard && isOn(node.about!, guard.parent!)) inRow.set(node.about!, [...(inRow.get(node.about!) ?? []), node]);
+  }
+  const rows = new Map(
+    [...inRow.values()].flatMap((rules) => rules.map((rule, slot) => [rule.key, { slot, of: rules.length }] as const)),
+  );
+  /** How many of a guard's rules stand in rows. */
+  const linked = (guard: ImportedNode) => (children.get(guard.key) ?? []).filter((one) => rows.has(one.key)).length;
+  const lanes = trunks + LANE * Math.max(0, ...[...rows.values()].map((row) => row.of));
 
   /**
    * Stands the guards at the left of a Platform, each level with the first thing it guards and as near the networks as
@@ -221,21 +295,44 @@ export const arrange = async (written: WrittenDiagram, infrastructure: Infrastru
    */
   const placeGuards = (platform: ImportedNode, guards: readonly ImportedNode[], stacked: Rect[]): void => {
     const top = depthOf(platform.key)!;
-    const level = guards.map((node) => {
-      layOut(node);
-      const downs = (guarded.get(node.key) ?? []).flatMap((one) => depthOf(one) ?? []);
-      return { node, y: downs.length ? Math.max(PAD, Math.min(...downs) - top) : undefined };
+    /** How far down the diagram a rule in a row stands. */
+    const downOf = ({ key, about }: ImportedNode) => depthOf(about!)! + rows.get(key)!.slot * PITCH;
+    // Those with most rules in rows first, so nearest the networks.
+    const order = [...guards].sort((a, b) => linked(b) - linked(a));
+    const level = order.map((node, index) => {
+      const own = (children.get(node.key) ?? []).filter((one) => rows.has(one.key));
+      const downs = own.length
+        ? own.map((one) => downOf(one) - PAD)
+        : (guarded.get(node.key) ?? []).flatMap((one) => depthOf(one) ?? []);
+      const y = downs.length ? Math.max(PAD, Math.min(...downs) - top) : undefined;
+      // The Links of the guards further off cross this one, so its list leaves their rows clear. One with no rules
+      // in rows stands further in than any that has, if there is room.
+      const crossing = order
+        .slice(own.length ? index + 1 : 0)
+        .flatMap((other) => (children.get(other.key) ?? []).filter((one) => rows.has(one.key)).map(downOf));
+      layOutGuard(
+        node,
+        top + (y ?? PAD),
+        own.map((one) => ({ node: one, y: downOf(one) })),
+        crossing,
+      );
+      return { node, y, count: own.length };
     });
     // How far each is from the networks, leftwards. Those level with nothing go last, down the nearest column.
     const columns: Rect[] = [];
+    /** Left of every column so far, where no rule's Link crosses. */
+    let outside: number | undefined;
     const found = level
-      .sort((a, b) => (a.y ?? Infinity) - (b.y ?? Infinity))
+      .sort((a, b) => b.count - a.count || (a.y ?? Infinity) - (b.y ?? Infinity))
       .map(({ node, y: wanted }) => {
         const size = sizeOf(node);
         let y = wanted ?? PAD;
         let x = 0;
         if (wanted !== undefined) x = clear(columns, { x, y, ...size });
-        else while (columns.some((one) => one.x === 0 && y < one.y + one.depth && one.y < y + size.depth)) y += GAP;
+        else {
+          x = outside ??= rows.size ? Math.max(0, ...columns.map((one) => one.x + one.width + GAP)) : 0;
+          while (columns.some((one) => one.x === x && y < one.y + one.depth && one.y < y + size.depth)) y += GAP;
+        }
         columns.push({ x, y, width: size.width, depth: size.depth + LISTED });
         return { node, x, y };
       });
@@ -247,16 +344,34 @@ export const arrange = async (written: WrittenDiagram, infrastructure: Infrastru
     for (const one of found) stacked.push(put(one.node, PAD + width - one.x - sizeOf(one.node).width, one.y));
   };
 
-  const layOut = (platform: ImportedNode): void => {
-    // Its rules, in one list in the order they come.
-    if (isGuard(platform)) {
-      let y = PAD;
-      const list = (children.get(platform.key) ?? []).map((node) => {
+  /**
+   * A guard's rules in one list in the order they come, but for those that stand in rows: a column of their own to
+   * its right. `down` is how far down the diagram the guard is to stand.
+   */
+  const layOutGuard = (
+    guard: ImportedNode,
+    down = 0,
+    inRows: readonly { readonly node: ImportedNode; readonly y: number }[] = [],
+    crossing: readonly number[] = [],
+  ): void => {
+    let y = PAD;
+    const list = (children.get(guard.key) ?? [])
+      .filter((node) => !inRows.some((one) => one.node === node))
+      .map((node) => {
+        const { depth } = sizeOf(node);
+        while (crossing.some((one) => one < down + y + depth && down + y < one + depth)) y += PITCH;
         const rect = put(node, PAD, y);
-        y += rect.depth + LISTED;
+        y += depth + LISTED;
         return rect;
       });
-      resize(platform, list);
+    const x = list.length ? Math.max(...list.map((one) => one.x + one.width)) + GAP : PAD;
+    resize(guard, [...list, ...inRows.map((one) => put(one.node, x, Math.max(PAD, one.y - down)))]);
+  };
+
+  const layOut = (platform: ImportedNode): void => {
+    // A guard among the rows, with nothing to guard here.
+    if (isGuard(platform)) {
+      layOutGuard(platform);
       return;
     }
     const all = children.get(platform.key) ?? [];
@@ -285,8 +400,11 @@ export const arrange = async (written: WrittenDiagram, infrastructure: Infrastru
       for (const node of nodes) {
         spots.set(node.key, { x, y });
         if (PLATFORM.test(node.type)) layOut(node);
-        placed.push(put(node, x, y));
-        y += sizeOf(node).depth + GAP;
+        const rect = put(node, x, y);
+        // Room for the rules about it.
+        const depth = Math.max(rect.depth, (inRow.get(node.key)?.length ?? 0) * PITCH - LISTED);
+        placed.push({ ...rect, depth });
+        y += depth + GAP;
       }
     };
     stack(stacked.filter((one) => !isAside(one)));
@@ -358,5 +476,6 @@ export const arrange = async (written: WrittenDiagram, infrastructure: Infrastru
   }
   await routeTrunks(lines, infrastructure, record);
   await routeGuards(lines, infrastructure, record);
+  await routeRules(lines, infrastructure, record, rows, trunks);
   return { ...written, source: lines.map(writeLine).join("\n"), record };
 };

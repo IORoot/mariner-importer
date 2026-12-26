@@ -65,13 +65,20 @@ export const readingOf = (results: Results): Reading => {
     rows.flatMap(({ row }) => ("rules" in row || "customRules" in row ? [] : (asText(row.id)?.toLowerCase() ?? []))),
   );
 
+  // A rule that names VMs has a key for each.
+  const withoutCopy = (key: string) => key.split(" @ ")[0]!;
+  const drawn = new Set([...there].map(withoutCopy));
+
   return {
     fate: (key) => {
       if (there.has(key)) return "there";
-      const [owner, rule] = key.split(/\/(?:securityrules|customrules|managedrulesets)\//);
+      const base = withoutCopy(key);
+      // Which VMs a rule names can't be told from results that may be short.
+      if (base !== key && !isWhole && drawn.has(base)) return "unread";
+      const [owner, rule] = base.split(/\/(?:securityrules|customrules|managedrulesets)\//);
       if (rule !== undefined && ruleless.has(owner!)) return "unread";
       const [, sub, group] = PLACE.exec(key) ?? [];
-      const type = typeOf(key);
+      const type = typeOf(base);
       const isAsked = sub !== undefined && seen.has(sub) && finished.some((asked) => asks(asked, type, group));
       return isAsked ? "gone" : "unread";
     },

@@ -1,5 +1,5 @@
 /** What the importer remembers of what it last wrote, so that it can tell its own work from the author's. */
-import { ImportError, type ImportType, type LinkOperator } from "../infrastructure.ts";
+import { ImportError, type ImportType, type LinkMeaning, type LinkOperator } from "../infrastructure.ts";
 
 export interface RecordedNode {
   readonly id: string;
@@ -17,6 +17,8 @@ export interface RecordedLink {
   readonly id: string;
   readonly operator: LinkOperator;
   readonly label?: string;
+  /** Kept so that a change of it can be told from the author's colour. */
+  readonly meaning?: LinkMeaning;
   readonly deleted?: true;
 }
 

@@ -214,7 +214,8 @@ A new diagram is arranged by the importer:
 - Each virtual machine has a row: the machine, then, outside the network, its network interface, public IP, disks and extensions. The parts of other things are level with them too.
 - One line runs below the row, with a fork up to each part, instead of a link to each running side by side. It is made of one link to each part, and those links are blue. A link to a part that isn't level, or to the second owner of a shared one, is routed by Mariner.
 - A part in another resource group from its owner stays in its own group, as near as it can be.
-- In a resource group, security groups stand on the left of the networks, each level with the first thing it guards. Those level with each other stand side by side.
+- A virtual machine that several [rules name](#rule-links) has a taller row, with those rules one under another.
+- In a resource group, security groups stand on the left of the networks. The one with most rules that name a virtual machine stands nearest, and starts level with the first of them. Others are level with the first thing they guard, and those level with each other stand side by side.
 - Everything else stands in rows below, one row for each type, the types in the order of the alphabet.
 - Subscriptions stand side by side.
 
@@ -222,7 +223,7 @@ The arrangement is made once. Anything that [an update](#again) adds is placed b
 
 ## Security group rules {#rules}
 
-Each network security group is a platform holding one rectangle for each of its rules, in a single list, highest priority first. A rule is labelled with allow or deny, its ports and direction, and on a second line its priority and name, such as `Allow 443 in`, `100 allow-https`. Addresses are left out, and so are the default rules that Azure adds to every group. A group that guards nothing is drawn with its rules too.
+Each network security group is a platform holding one rectangle for each of its rules, in a list, highest priority first. A rule that [names a virtual machine](#rule-links) stands in that machine's row instead, in a column beside the list. A rule is labelled with allow or deny, its ports and direction, and on a second line its priority and name, such as `Allow 443 in`, `100 allow-https`. Addresses are left out, and so are the default rules that Azure adds to every group. A group that guards nothing is drawn with its rules too.
 
 ::: warning
 The diagram shows which ports are open.
@@ -233,6 +234,16 @@ Results made before rules were asked for draw none, and the summary says so. Wri
 ### What a group guards {#guards}
 
 Each security group has a grey line of its own, with a fork to every virtual machine it guards, whether it is attached to the machine's network interface or to its subnet. A group on a subnet with no virtual machine in it is joined to the subnet instead. As for the parts, the line is made of one link to each, and only a new diagram routes them.
+
+### Rules that name a virtual machine {#rule-links}
+
+A rule that names a virtual machine by one private address, written alone or as `/32`, is joined to it: green if it allows, red if it denies. The arrow points to the machine when it is the destination, and from the machine when it is the source. A rule that names several machines stands once in each of their rows. These links carry no moving traffic, so that nothing looks as if it gets past a deny rule.
+
+- The guarded side of a rule, its destination if inbound and its source if outbound, only means a machine that the group guards.
+- The other side only means a machine in the same network as one the group guards, or in a peer of it. An address that two such machines have is taken for neither.
+- Public addresses, ranges, service tags and application security groups give no link.
+
+A link shows what a rule says, not what traffic gets through: priorities, and a second group on the same machine, aren't worked out. A rule whose group is in another resource group than the machine stays in its list, and its link is a long one. An update doesn't move rules, so one that it adds isn't in its row until [`--force`](/reference/command#force) redraws the diagram.
 
 ## Web application firewall rules {#waf}
 
@@ -256,6 +267,7 @@ Things are joined by the ids that they hold in Azure. The ids of a part, or of a
 | an Application Gateway and the Key Vault that holds its certificates | a purple `-->`, labelled `Certificates`. Only the vault's name is asked for, never a certificate |
 | a private endpoint and the service it reaches | `-->` |
 | an Event Grid system topic and what raises its events | `-->` from the source, labelled `Events` |
+| a security group rule and a virtual machine it [names](#rule-links) | a green or red `-->` |
 | a virtual machine and its disks | `-->` |
 | any other part and what it belongs to | `---`, unless their types call a direction |
 | an application security group and its members | `---` |

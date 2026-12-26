@@ -75,8 +75,16 @@ export const routed = (
   return `${text.slice(0, at)}from: ${from}, to: ${to}, via: ${corners}, ${text.slice(at)}`;
 };
 
+const ROUTE = /from: \w+, to: \w+, via: (?:-?\d+,-?\d+ ?)+, /;
+
+/** A Link's new text with the route the old one took, if it had one. */
+export const rerouted = (text: string, old: string): string => {
+  const at = text.lastIndexOf("[") + 1;
+  return `${text.slice(0, at)}${ROUTE.exec(old)?.[0] ?? ""}${text.slice(at)}`;
+};
+
 /** A Link's text without a route as `routed` writes one, for when an end has moved from where it was made. */
-export const unrouted = (text: string): string => text.replace(/from: \w+, to: \w+, via: (?:-?\d+,-?\d+ ?)+, /, "");
+export const unrouted = (text: string): string => text.replace(ROUTE, "");
 
 export const writeLine = (line: Line): string => {
   if (line.kind !== "node") return line.text;

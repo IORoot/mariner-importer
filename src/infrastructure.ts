@@ -18,6 +18,8 @@ export interface ImportedNode {
   readonly icon?: string;
   /** The key of the Node it belongs to, and is drawn beside. */
   readonly partOf?: string;
+  /** The key of the Node this one says something about, and stands level with: what a rule names. */
+  readonly about?: string;
   /** Stand it to the right of the node with this key, to begin with. */
   readonly rightOf?: string;
 }
@@ -26,9 +28,10 @@ export type LinkOperator = "-->" | "---" | "<-->";
 
 /**
  * What a Link says, where that changes how it looks and runs. `part` joins a Node to what is `partOf` it, either way
- * round. `guards` joins what guards to what it guards.
+ * round. `guards` joins what guards to what it guards. `allows` and `denies` join a rule to what it is `about`, the
+ * arrow pointing the way the traffic goes.
  */
-export type LinkMeaning = "part" | "guards" | "certificate";
+export type LinkMeaning = "part" | "guards" | "certificate" | "allows" | "denies";
 
 export interface ImportedLink {
   readonly key: string;
