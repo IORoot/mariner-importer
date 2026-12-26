@@ -21,6 +21,7 @@ export {
   ImportError,
   type ImportType,
   type Infrastructure,
+  type LinkMeaning,
   type LinkOperator,
   type Notes,
   type Reading,
@@ -44,7 +45,7 @@ export const importInfrastructure = async (infrastructure: Infrastructure, exist
   try {
     // Azure only, until it has proved itself. A diagram is arranged once; after that nothing in it is moved.
     if (importType === "azure") {
-      if (!existing) written = await arrange(written, infrastructure.nodes);
+      if (!existing) written = await arrange(written, infrastructure);
       // A change of grouping takes things from beside others in an old grid, as removing them does.
       else if (written.changes.removed.length || existing.record.groupBy !== infrastructure.groupBy)
         written = { ...written, source: await holdPlaces(existing.source, written.source) };

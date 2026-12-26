@@ -58,6 +58,26 @@ export const readLine = (text: string): Line => {
   };
 };
 
+type Side = "left" | "top" | "right" | "bottom";
+
+/**
+ * A Link's text with the route it is to take: the side it leaves, the side it enters and the corners between, from the
+ * diagram's corner. Links whose routes run over each other draw as one line that forks, so give each trunk its own.
+ */
+export const routed = (
+  text: string,
+  from: Side,
+  to: Side,
+  via: readonly { readonly x: number; readonly y: number }[],
+): string => {
+  const at = text.lastIndexOf("[") + 1;
+  const corners = via.map(({ x, y }) => `${x},${y}`).join(" ");
+  return `${text.slice(0, at)}from: ${from}, to: ${to}, via: ${corners}, ${text.slice(at)}`;
+};
+
+/** A Link's text without a route as `routed` writes one, for when an end has moved from where it was made. */
+export const unrouted = (text: string): string => text.replace(/from: \w+, to: \w+, via: (?:-?\d+,-?\d+ ?)+, /, "");
+
 export const writeLine = (line: Line): string => {
   if (line.kind !== "node") return line.text;
   const { indent, type, id, label, attributes, opens, comment } = line;

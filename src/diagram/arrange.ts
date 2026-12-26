@@ -1,17 +1,21 @@
 /**
  * Places everything in a new diagram with `at`. In each Platform, the Platforms and VMs on it are stacked, each Part
  * stands in its owner's row to the right of them, and everything else is in rows below, one for each type.
+ * Then routes the Links that are to share a line.
  */
 import { parse } from "mariner-js";
-import type { ImportedNode } from "../infrastructure.ts";
+import type { Infrastructure, ImportedNode } from "../infrastructure.ts";
 import { withoutLinks } from "./check.ts";
 import type { WrittenDiagram } from "./diagram.ts";
-import { readLine, unplace, writeLine } from "./lines.ts";
+import { type Line, type LinkLine, readLine, routed, unplace, writeLine } from "./lines.ts";
+import type { ImportRecord } from "./record.ts";
 
 // In Mariner's units. `MARGIN` is what Mariner leaves after the last thing on a Platform.
 const PAD = 6;
 const MARGIN = 4;
 const GAP = 14;
+/** How far below a row its trunk runs. */
+const UNDER = 3;
 /** Between a network and the Parts of what stands in it. */
 const ASIDE = 20;
 
@@ -29,6 +33,40 @@ interface Size {
 }
 type Rect = Spot & Size;
 
+/**
+ * One trunk below each Node that has Parts level with it, with a fork up to each. A Part anywhere else, and the other
+ * owners of a shared one, are left to Mariner, as a trunk there would cross what stands between.
+ */
+const routeTrunks = async (lines: Line[], { nodes, links }: Infrastructure, record: ImportRecord) => {
+  const boxes = new Map(
+    (await parse(withoutLinks(lines.map(writeLine)))).nodes.map((node) => [
+      node.id,
+      { ...node.position, ...node.size },
+    ]),
+  );
+  const byKey = new Map(nodes.map((node) => [node.key, node]));
+  const boxOf = (key: string) => boxes.get(record.nodes[key]!.id)!;
+  const forks = new Map<string, { id: string; part: string; isFromPart: boolean }[]>();
+  for (const { key, from, to, meaning } of links) {
+    if (meaning !== "part") continue;
+    const isFromPart = byKey.get(from)!.partOf === to;
+    const [owner, part] = isFromPart ? [to, from] : [from, to];
+    if (byKey.get(part)!.partOf !== owner || boxOf(part).y !== boxOf(owner).y) continue;
+    forks.set(owner, [...(forks.get(owner) ?? []), { id: record.links[key]!.id, part, isFromPart }]);
+  }
+  for (const [owner, own] of forks) {
+    const row = [owner, ...own.map(({ part }) => part)].map(boxOf);
+    const y = Math.max(...row.map((box) => box.y + box.depth)) + UNDER;
+    // Where Mariner has a Link meet the middle of a side.
+    const under = (key: string): Spot => ({ x: boxOf(key).x + Math.floor(boxOf(key).width / 2), y });
+    for (const { id, part, isFromPart } of own) {
+      const line = lines.find((one): one is LinkLine => one.kind === "link" && one.id === id)!;
+      const via = [under(owner), under(part)];
+      line.text = routed(line.text, "bottom", "bottom", isFromPart ? via.reverse() : via);
+    }
+  }
+};
+
 /** The first `x` from the one given where a thing of this size overlaps nothing placed. */
 const clear = (placed: readonly Rect[], { x, y, width, depth }: Rect): number => {
   for (;;) {
@@ -44,7 +82,8 @@ const clear = (placed: readonly Rect[], { x, y, width, depth }: Rect): number =>
 const kindOf = ({ type, label }: ImportedNode) =>
   type === "rectangle" ? (label.split("\n")[1] ?? "") : type.replace(/^azure-/, "");
 
-export const arrange = async (written: WrittenDiagram, nodes: readonly ImportedNode[]): Promise<WrittenDiagram> => {
+export const arrange = async (written: WrittenDiagram, infrastructure: Infrastructure): Promise<WrittenDiagram> => {
+  const { nodes } = infrastructure;
   const lines = written.source.split("\n").map(readLine);
   // Only Platforms' sizes depend on where things are, and those are worked out here.
   const sizes = new Map<string, Size>(
@@ -169,5 +208,6 @@ export const arrange = async (written: WrittenDiagram, nodes: readonly ImportedN
     unplace(line);
     line.attributes = [line.attributes, `at: ${spot.x},${spot.y}`].filter(Boolean).join(", ");
   }
+  await routeTrunks(lines, infrastructure, record);
   return { ...written, source: lines.map(writeLine).join("\n"), record };
 };

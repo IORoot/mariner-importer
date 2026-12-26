@@ -24,12 +24,19 @@ export interface ImportedNode {
 
 export type LinkOperator = "-->" | "---" | "<-->";
 
+/**
+ * What a Link says, where that changes how it looks and runs. `part` joins a Node to what is `partOf` it, either way
+ * round.
+ */
+export type LinkMeaning = "part";
+
 export interface ImportedLink {
   readonly key: string;
   readonly from: string;
   readonly to: string;
   readonly operator: LinkOperator;
   readonly label?: string;
+  readonly meaning?: LinkMeaning;
 }
 
 /** A Link's key, whichever way round it goes. */

@@ -132,7 +132,7 @@ The preview was tried on one subscription and no data from it is recorded here. 
 
 ### To prove first
 
-1. That `via` is counted from the diagram's corner in the same units as positions. The preview's routes came out as written.
-2. What Mariner's editor does to a shared trunk when the author moves something on it.
+1. That `via` is counted from the diagram's corner in the same units as positions. Confirmed with Mariner 0.5.4.
+2. What Mariner's editor does to a shared trunk when the author moves something on it. Checked with `editSource` (0.5.4): corners stay put unless both ends of a Link move together. A moved Part takes only its fork; a moved VM leaves its trunk behind. Dragging a stretch reshapes only that one Link.
 3. That public IP addresses come back from Resource Graph as asked. The command hasn't been run.
 4. That rule names are legible at the spacing used. The preview was only looked at with labels blanked.

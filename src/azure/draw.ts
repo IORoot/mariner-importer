@@ -4,6 +4,7 @@ import {
   type ImportedNode,
   type Infrastructure,
   linkKey,
+  type LinkMeaning,
   type LinkOperator,
 } from "../infrastructure.ts";
 import { asRow, asRows, asText, PLACE, type Results, type Row } from "./read.ts";
@@ -377,6 +378,7 @@ export const drawAzure = (
     isPermission = false,
     // Where something stands, said as a Link: never one of those too many to read.
     isPlacing = false,
+    meaning?: LinkMeaning,
   ) => {
     if (!from || !to || from === to || isWithin(from, to) || isWithin(to, from)) return;
     const pair = linkKey([from, to]);
@@ -409,6 +411,7 @@ export const drawAzure = (
       to: ends[1]!,
       operator: drawn,
       ...(label && { label }),
+      ...(meaning && { meaning }),
     });
   };
   /** Both ends are looked up, so that each one that wasn't read is counted. */
@@ -418,7 +421,7 @@ export const drawAzure = (
   };
 
   for (const [from, to] of placed) link(from, to, "---", undefined, false, true);
-  for (const [part, of] of parts) for (const owner of of) link(owner, part);
+  for (const [part, of] of parts) for (const owner of of) link(owner, part, undefined, undefined, false, false, "part");
   for (const [key, { row, armType }] of things) {
     if (armType === NETWORK)
       for (const one of asRows(row.peerings)) join(key, idOf(properties(one).remoteVirtualNetwork), "<-->", "Peering");

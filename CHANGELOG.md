@@ -14,6 +14,7 @@ Built with Mariner.js 0.5.4.
 - Shows which Azure apps and virtual machines may use which services, from their role assignments, with `--all-links`.
 - Draws part of an Azure folder, with `--types`, `--resource-group` and `--subscription` or by unticking from a list, and draws a fitting chosen by name.
 - Arranges a new Azure diagram to be read across: each virtual machine in a row with its network interface, public IP, disks and extensions, other parts beside what they belong to, and a row for each type of everything else.
+- Draws the links from a virtual machine to its parts in a new Azure diagram as one blue line below its row, with a fork to each.
 - Groups an Azure diagram by resource group instead of by network, with `--group-by resource-group`, and moves what is there when you change it.
 
 ### Bug fixes

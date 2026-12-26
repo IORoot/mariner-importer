@@ -4,4 +4,5 @@ interface ImportedLink {
     readonly to: string;
     readonly operator: LinkOperator;
     readonly label?: string;
+    readonly meaning?: LinkMeaning;
 }
