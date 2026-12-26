@@ -25,7 +25,7 @@ folder ──▶ import type ──▶ Infrastructure ──▶ diagram ──�
 | `src/compose/` | Reads Compose files as `docker compose up` would |
 | `src/kubernetes/` | Finds manifests, charts and overlays, and reads what they make |
 | `src/containers/` | Holds what Compose and Kubernetes share: images, addresses in settings, and roots |
-| `src/diagram/` | Writes the source, updates it, and has Mariner check it |
+| `src/diagram/` | Writes the source, updates it, stands unlinked things in grids, and has Mariner check it |
 | `src/index.ts` | Is the [library](/reference/library) |
 | `src/cli.ts` | Is the [command](/reference/command), and does nothing the library can't, except read and write the diagram's files |
 

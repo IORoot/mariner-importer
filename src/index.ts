@@ -3,6 +3,7 @@ import { type AzureOptions, readAzure } from "./azure/index.ts";
 import { type ComposeOptions, readCompose } from "./compose/index.ts";
 import { checkSource } from "./diagram/check.ts";
 import { type Diagram, writeDiagram, type WrittenDiagram } from "./diagram/diagram.ts";
+import { arrangeGrids, holdPlaces } from "./diagram/grid.ts";
 import { ImportError, type Infrastructure, type Notes } from "./infrastructure.ts";
 import { type KubernetesOptions, readKubernetes } from "./kubernetes/index.ts";
 import { readTerraform, type TerraformOptions } from "./terraform/index.ts";
@@ -37,8 +38,17 @@ export const importInfrastructure = async (infrastructure: Infrastructure, exist
     throw new ImportError(
       `The diagram was made from ${made}, so ${importType} would replace all of it. Use another file.`,
     );
-  const written = writeDiagram(infrastructure, existing);
+  let written = writeDiagram(infrastructure, existing);
   try {
+    // Azure only, until it has proved itself. A grid is made once; after that it is only held in place.
+    if (importType === "azure") {
+      const source = !existing
+        ? await arrangeGrids(written.source)
+        : written.changes.removed.length
+          ? await holdPlaces(existing.source, written.source)
+          : written.source;
+      written = { ...written, source };
+    }
     await checkSource(written.source);
   } catch (error) {
     const why = error instanceof Error ? error.message : String(error);
