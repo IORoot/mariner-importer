@@ -78,6 +78,10 @@ The paths are the same as [the command's](/reference/command#every-import-type):
 |---|---|
 | `all` | [`--all`](/importers/azure#all), for [plumbing](/learn/what-is-drawn#plumbing) |
 | `allLinks` | [`--all-links`](/importers/azure#all-links) |
+| `types` | [`--types`](/reference/command#types) |
+| `resourceGroups` | [`--resource-group`](/reference/command#resource-group) |
+| `subscriptions` | [`--subscription`](/reference/command#subscription) |
+| `pick` | the [list at a terminal](/importers/azure#part). It is given each type and resource group with its count, and returns those to leave out. It isn't called if any of the three above is given |
 
 ### `TerraformOptions` {#TerraformOptions}
 

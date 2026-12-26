@@ -123,9 +123,11 @@ Read `commands.sh`, then run it where `az` is logged in. Every `az` command in i
 
 With [`--dry-run`](#dry-run) the script is printed and nothing is written. `--output`, `--root`, `--all` and `--all-links` don't apply.
 
+Each of the next three narrows what [`--commands`](#commands) asks for, and what [is drawn from a folder](/importers/azure#part).
+
 ### `--types` {#types}
 
-Only these types, separated by commas. Give Azure's name, such as `microsoft.compute/virtualmachines`, or a short one, such as `vm` or `nsg`. What is needed to place them, such as networks for virtual machines, gets commands too, which say so.
+Only these types, separated by commas. Give Azure's name, such as `microsoft.compute/virtualmachines`, or a short one, such as `vm` or `nsg`. What is needed to place them, such as networks for virtual machines, gets commands too, which say so. A fitting named here is drawn.
 
 ```sh
 mariner-import azure --commands ./azure --types vm,nsg
@@ -133,7 +135,7 @@ mariner-import azure --commands ./azure --types vm,nsg
 
 ### `--resource-group` {#resource-group}
 
-Only this resource group. Virtual networks in other groups may still be asked for, by a command that says so, as a virtual machine is often in a network that is elsewhere.
+Only this resource group. With `--commands`, virtual networks in other groups may still be asked for, by a command that says so, as a virtual machine is often in a network that is elsewhere.
 
 ```sh
 mariner-import azure --commands ./azure --resource-group shop-rg

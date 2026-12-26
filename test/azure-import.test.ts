@@ -217,7 +217,6 @@ test("the command does what the library does", async () => {
   expect(said.join()).toContain("Nothing has changed");
   expect(await run(["azure", FIXTURE, "-o", output, "--force"])).toBe(0);
   await expect(run(["azure", FIXTURE, "--root", "x"])).rejects.toThrow("--root doesn't apply");
-  await expect(run(["azure", FIXTURE, "--types", "vm"])).rejects.toThrow("only narrows --commands");
 });
 
 test("the commands' own plan is one the folder can be read by", async () => {

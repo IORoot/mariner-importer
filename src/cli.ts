@@ -3,10 +3,12 @@
 import { existsSync, realpathSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { RESULT_FILES, SCRIPT_MARK } from "./azure/commands.ts";
 import {
+  type AzureOptions,
   azureCommands,
   type Diagram,
   type Imported,
@@ -48,6 +50,7 @@ Kubernetes manifests, Helm charts and Kustomize overlays
       --namespace <name>    Where whatever names no namespace goes
 
 Azure: the importer never runs az. It writes commands that only read, for you to run, then draws the folder.
+The last three narrow the commands or the folder. At a terminal, a folder with none of them asks what to draw.
       --commands <folder>       Write commands.sh there, and run nothing
       --types <a,b>             Only these types, such as vm,nsg
       --resource-group <name>   Only this resource group; repeatable
@@ -126,7 +129,49 @@ const writeCommands = async (folder: string, commands: ReturnType<typeof azureCo
   await save(script, commands.script);
 };
 
-export const run = async (args: readonly string[]): Promise<number> => {
+/** Where the person is, if there is one. */
+export interface Terminal {
+  readonly input: NodeJS.ReadableStream;
+  readonly output: NodeJS.WritableStream;
+}
+
+/** Lists what there is, all ticked, and gives back what was unticked. */
+const picker =
+  ({ input, output }: Terminal): NonNullable<AzureOptions["pick"]> =>
+  async (choices) => {
+    const unticked = new Set<number>();
+    const lines = createInterface({ input, output });
+    // Ctrl-C leaves the list, as Ctrl-D does.
+    lines.on("SIGINT", () => lines.close());
+    const typed = lines[Symbol.asyncIterator]();
+    try {
+      for (;;) {
+        const listed = choices.map(({ of, name, count }, at) => {
+          const title = of === choices[at - 1]?.of ? "" : of === "type" ? "Types\n" : "Resource groups\n";
+          return `${title}  ${at + 1} [${unticked.has(at) ? " " : "x"}] ${name} (${count})`;
+        });
+        output.write(`${listed.join("\n")}\n`);
+        // Written rather than prompted: input that has ended closes `lines` with answers still to be read.
+        output.write("Numbers to untick or tick, or Enter to draw: ");
+        const { done, value } = await typed.next();
+        if (done) throw new ImportError("The list was left, so nothing was drawn.");
+        if (!value.trim()) return choices.filter((_, at) => unticked.has(at));
+        for (const word of value.split(/[\s,]+/)) {
+          const at = Number(word) - 1;
+          if (choices[at] && !unticked.delete(at)) unticked.add(at);
+        }
+      }
+    } finally {
+      lines.close();
+    }
+  };
+
+export const run = async (
+  args: readonly string[],
+  terminal: Terminal | undefined = process.stdin.isTTY && process.stderr.isTTY
+    ? { input: process.stdin, output: process.stderr }
+    : undefined,
+): Promise<number> => {
   const { values, positionals } = parseArgs({
     args: [...args],
     allowPositionals: true,
@@ -166,15 +211,16 @@ export const run = async (args: readonly string[]): Promise<number> => {
     if (values[option as keyof typeof ONLY] !== undefined && only !== kind)
       throw new ImportError(`--${option} is only for ${only}.`);
 
+  const narrowing = {
+    types: (values.types ?? []).flatMap((one) => one.split(",")).filter(Boolean),
+    resourceGroups: values["resource-group"] ?? [],
+    subscriptions: values.subscription ?? [],
+  };
   if (kind === "azure" && values.commands !== undefined) {
     if (folder !== undefined) throw new ImportError("Give azure a folder of results or --commands, not both.");
     for (const option of ["output", "root", "all", "all-links"] as const)
       if (values[option] !== undefined) throw new ImportError(`--${option} doesn't apply to --commands.`);
-    const commands = azureCommands({
-      types: (values.types ?? []).flatMap((one) => one.split(",")).filter(Boolean),
-      resourceGroups: values["resource-group"] ?? [],
-      subscriptions: values.subscription ?? [],
-    });
+    const commands = azureCommands(narrowing);
     if (values["dry-run"]) {
       console.log(commands.script.trimEnd());
       console.error("Nothing was written.");
@@ -189,9 +235,6 @@ export const run = async (args: readonly string[]): Promise<number> => {
   if (kind === "azure") {
     if (folder === undefined) throw new ImportError("azure needs a folder of results, or --commands <folder>.");
     if (values.root) throw new ImportError("--root doesn't apply to azure.");
-    for (const option of ["types", "resource-group", "subscription"] as const)
-      if (values[option] !== undefined)
-        throw new ImportError(`--${option} only narrows --commands so far: it can't yet narrow a folder of results.`);
   }
   // Only --commands does without one.
   if (folder === undefined) return 2;
@@ -221,7 +264,7 @@ export const run = async (args: readonly string[]): Promise<number> => {
   };
   const imported =
     kind === "azure"
-      ? await importAzure(folder, common, existing)
+      ? await importAzure(folder, { ...common, ...narrowing, ...(terminal && { pick: picker(terminal) }) }, existing)
       : kind === "terraform"
         ? await importTerraform(
             folder,

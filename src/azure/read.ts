@@ -11,7 +11,11 @@ export interface Results {
   readonly subscriptions: readonly Row[];
   readonly groups: readonly Row[];
   /** Each row of the other files, and how it was asked for: only to place or join something else, or by name. */
-  readonly rows: readonly ({ readonly row: Row } & Asked)[];
+  readonly rows: readonly ({ readonly row: Row; readonly isUnchosen?: boolean } & Asked)[];
+  /** The words given to `--types` when the commands were written. */
+  readonly types: readonly string[];
+  /** Fittings that were chosen by name, so are drawn. */
+  readonly fittings?: ReadonlySet<string>;
   /** The files that count as not read, each with why. */
   readonly unread: readonly (readonly [file: string, why: string])[];
   /** What `plan.json` says was asked for by each command that finished. */
@@ -59,7 +63,11 @@ interface Planned {
 /** What `plan.json` says was asked for, or else what the commands ask for when nothing narrows them. */
 const planned = async (
   folder: string,
-): Promise<{ readonly files: readonly Planned[]; readonly isNarrowed: boolean }> => {
+): Promise<{
+  readonly files: readonly Planned[];
+  readonly isNarrowed: boolean;
+  readonly types: readonly string[];
+}> => {
   const plan = await parsed(join(folder, "plan.json"));
   const json = "json" in plan ? asRow(plan.json) : {};
   // Only our own file names, whatever the plan says.
@@ -74,10 +82,9 @@ const planned = async (
     files.some(({ asked }) => asked.resourceGroups || asked.notResourceGroups || asked.neededOnly) ||
     azureCommands().files.some((file) => !files.some((one) => one.file === file));
   return {
-    files: files.length
-      ? files
-      : azureCommands().files.map((file) => ({ file, isNeededOnly: false, isNamed: false })),
+    files: files.length ? files : azureCommands().files.map((file) => ({ file, isNeededOnly: false, isNamed: false })),
     isNarrowed,
+    types: Array.isArray(json.types) ? json.types.flatMap((one) => asText(one) ?? []) : [],
   };
 };
 
@@ -94,7 +101,7 @@ export const readResults = async (folder: string): Promise<Results> => {
   const unfinished: string[] = [];
   const finished: Row[] = [];
   let read = 0;
-  const { files, isNarrowed } = await planned(folder);
+  const { files, isNarrowed, types } = await planned(folder);
   for (const { file, isNeededOnly, isNamed, asked } of files) {
     const result = await parsed(join(folder, file));
     if ("why" in result) {
@@ -131,5 +138,5 @@ export const readResults = async (folder: string): Promise<Results> => {
     );
   const isWhole = !isNarrowed && finished.length === files.length;
   const hasPlan = files.some((one) => one.asked);
-  return { subscriptions, groups, rows, unread, finished, isWhole, hasPlan };
+  return { subscriptions, groups, rows, types, unread, finished, isWhole, hasPlan };
 };

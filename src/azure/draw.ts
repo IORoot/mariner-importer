@@ -59,7 +59,7 @@ const idsIn = (value: unknown): string[] => {
 };
 
 export const drawAzure = (
-  { subscriptions, groups, rows, unread }: Results,
+  { subscriptions, groups, rows, unread, fittings }: Results,
   { all = false, allLinks = false }: DrawOptions = {},
 ): Infrastructure => {
   const nodes = new Map<string, ImportedNode>();
@@ -122,8 +122,11 @@ export const drawAzure = (
   };
 
   // Each thing once, however many files or spellings it comes in.
-  const things = new Map<string, { row: Row; armType: string; kind: Kind; isNeededOnly: boolean }>();
-  for (const { row, isNeededOnly } of rows) {
+  const things = new Map<
+    string,
+    { row: Row; armType: string; kind: Kind; isNeededOnly: boolean; isUnchosen: boolean }
+  >();
+  for (const { row, isNeededOnly, isUnchosen = false } of rows) {
     const key = keyOf(row.id);
     const armType = keyOf(row.type);
     if (!key || !armType || !ARM_TYPE.test(armType) || things.has(key)) continue;
@@ -132,6 +135,7 @@ export const drawAzure = (
       armType,
       kind: kindOfArm(armType, asText(row.kind)),
       isNeededOnly,
+      isUnchosen,
     });
   }
 
@@ -142,7 +146,7 @@ export const drawAzure = (
   const networkOf = new Map<string, () => string | undefined>();
   const networks = new Map<string, () => string>();
   const routed = new Map<string, Set<string>>();
-  for (const [key, { row, armType, isNeededOnly }] of things) {
+  for (const [key, { row, armType, isNeededOnly, isUnchosen }] of things) {
     if (armType !== NETWORK) continue;
     let made: string | undefined;
     const network = () => {
@@ -177,7 +181,7 @@ export const drawAzure = (
       return [node];
     });
     // One read only to place other things is drawn only if something stands on it.
-    if (isNeededOnly) continue;
+    if (isNeededOnly || isUnchosen) continue;
     network();
     for (const node of inside) node();
   }
@@ -222,12 +226,12 @@ export const drawAzure = (
   };
 
   const kinds = new Map<string, Kind>();
-  for (const [key, { row, armType, kind, isNeededOnly }] of things) {
+  for (const [key, { row, armType, kind, isNeededOnly, isUnchosen }] of things) {
     // Networks are drawn already, and the other Platforms don't come as resources.
     // What wasn't chosen isn't missed.
-    if (kind.is === "platform" || (isNeededOnly && !all)) continue;
+    if (kind.is === "platform" || isUnchosen || (isNeededOnly && !all)) continue;
     // A connection is the Link between two gateways, not a thing.
-    if ((kind.is === "plumbing" || armType === CONNECTION) && !all) {
+    if ((kind.is === "plumbing" || armType === CONNECTION) && !all && !fittings?.has(armType)) {
       count(leftOut, armType);
       continue;
     }
