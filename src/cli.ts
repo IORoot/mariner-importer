@@ -94,6 +94,7 @@ const summary = ({ record, changes, notes }: Imported, isUpdate: boolean): strin
     ...list("Drawn as plain shapes, as Mariner has no type for them", counts(notes.plain)),
     ...list("Not drawn", counts(notes.leftOut)),
     ...list("Warnings", notes.warnings, 30),
+    ...(notes.footnote ? [notes.footnote] : []),
   ].join("\n");
 };
 

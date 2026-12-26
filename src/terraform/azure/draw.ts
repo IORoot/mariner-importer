@@ -4,7 +4,7 @@ import { within } from "../evaluate.ts";
 import { Resource } from "../resource.ts";
 import { isList, isMap, known, type Reference, textOf, type Value } from "../value.ts";
 import type { Root, Workspace } from "../workspace.ts";
-import { rankOf } from "../../azure/types.ts";
+import { callOf, rankOf } from "../../azure/types.ts";
 import { azureType, type Kind, kindOf, lookupType, productName } from "./types.ts";
 
 /** A Node while it is being worked out. */
@@ -429,10 +429,9 @@ class Drawing {
     let ends: [Drawn, Drawn] = [from, to];
     let drawn = operator;
     if (!drawn) {
-      const [a, b] = [rankOf(from.kind), rankOf(to.kind)];
-      const calls = a !== undefined && b !== undefined && (a !== b || a === 1);
-      drawn = calls ? "-->" : "---";
-      if (calls && a > b) ends = [to, from];
+      const call = callOf(rankOf(from.kind), rankOf(to.kind));
+      drawn = call ? "-->" : "---";
+      if (call === "back") ends = [to, from];
     }
     const pair = ends
       .map((end) => end.key)

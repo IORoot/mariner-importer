@@ -72,7 +72,7 @@ It can't be used with [`--file`](/importers/docker-compose#file), or when a sing
 
 ### `--all-links` {#all-links}
 
-Draws the [hidden links](/learn/what-is-drawn#hidden-links). What they are depends on the import type: [Terraform](/importers/terraform#all-links), [Docker Compose](/importers/docker-compose#all-links), [Kubernetes](/importers/kubernetes#all-links).
+Draws the [hidden links](/learn/what-is-drawn#hidden-links). What they are depends on the import type: [Terraform](/importers/terraform#all-links), [Azure](/importers/azure#all-links), [Docker Compose](/importers/docker-compose#all-links), [Kubernetes](/importers/kubernetes#all-links).
 
 ### `--all` {#all}
 

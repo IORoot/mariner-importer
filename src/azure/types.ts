@@ -111,7 +111,12 @@ export const productName = (type: string): string => {
 
 export const plain = (type: string): Kind => {
   const icon = ICONS.find(([pattern]) => pattern.test(type))?.[1];
-  return { is: "object", type: "rectangle", product: productName(type), ...(icon && { icon }) };
+  return {
+    is: "object",
+    type: "rectangle",
+    product: productName(type),
+    ...(icon && { icon }),
+  };
 };
 
 /** Which way things call: a gateway calls apps, and apps call services. */
@@ -130,6 +135,10 @@ export const rankOf = (kind: Kind): number | undefined => {
   if (kind.product) return CALLERS.test(kind.product) ? 1 : SERVICES.test(kind.product) ? 2 : undefined;
   return RANKS.find(([, types]) => types.test(kind.type))?.[0];
 };
+
+/** The way a call goes between the first rank and the second: ahead, back or neither. */
+export const callOf = (a: number | undefined, b: number | undefined): "ahead" | "back" | undefined =>
+  a === undefined || b === undefined || (a === b && a !== 1) ? undefined : a > b ? "back" : "ahead";
 
 /** By Mariner type, without `azure-`, what Azure itself calls it; each without `microsoft.`, in lower case. */
 const ARM_OBJECTS: Readonly<Record<string, string>> = {
@@ -230,7 +239,10 @@ export const kindOfArm = (armType: string, armKind = ""): Kind => {
       : site.includes("functionapp")
         ? "azure-functions"
         : found;
-    return { is: ARM_PLATFORMS[type.replace(/^microsoft\./, "")] ? "platform" : "object", type: said };
+    return {
+      is: ARM_PLATFORMS[type.replace(/^microsoft\./, "")] ? "platform" : "object",
+      type: said,
+    };
   }
   const icon = ICONS.find(([pattern]) => pattern.test(type))?.[1];
   const isFitting = ARM_PLUMBING.test(type) || type.split("/").length > 2;

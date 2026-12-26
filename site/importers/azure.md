@@ -23,6 +23,7 @@ The folder can be made on one machine, run on another, such as Azure Cloud Shell
 | subscriptions, resource groups, virtual networks, subnets | platforms, each in the one before |
 | a virtual machine, scale set, gateway, load balancer, private endpoint or app with VNet integration | an object in its subnet, even if that is in another resource group. A virtual machine is found there through its network interface |
 | a bastion, firewall, AKS cluster, container app environment, API Management service, Redis cache, SQL managed instance or PostgreSQL flexible server | an object in its subnet, if it names one |
+| a bastion that names only its virtual network, as the developer one does | in that network |
 | a network security group or route table on one subnet | in that subnet. On several, or none, in its resource group |
 | a NAT gateway | in its virtual network |
 | anything else | in its resource group |
@@ -30,11 +31,44 @@ The folder can be made on one machine, run on another, such as Azure Cloud Shell
 
 Fittings such as network interfaces, public IPs, route tables and extensions are counted under *Not drawn*. So is a resource group with nothing drawn in it.
 
-There are no links yet.
+## Links {#links}
+
+Things are joined by the ids that they hold in Azure. A fitting's ids count for what it is folded into, so a load balancer that lists a network interface is joined to that virtual machine.
+
+| In Azure | Link |
+|---|---|
+| peered virtual networks | `<-->`, labelled `Peering` |
+| a gateway connection | `<-->` between the two ends, labelled with its kind, such as `IPsec` |
+| a load balancer or Application Gateway and its back ends | `-->` |
+| a private endpoint and the service it reaches | `-->` |
+| an Event Grid system topic and what raises its events | `-->` from the source, labelled `Events` |
+| a virtual machine and its disks | `-->` |
+| an application security group and its members | `---` |
+| any other id of something drawn | the [direction](/learn/what-is-drawn#links) its type calls, as for Terraform |
+
+Two things joined for several reasons have one link. Nothing is linked to the platform it stands in, so an app with VNet integration is shown by standing in its subnet. A subnet that a firewall rule lets in isn't a link.
+
+An id of something that wasn't read, because you didn't choose it or skipped its command, isn't drawn. The summary counts them under *Not drawn*.
+
+## Hidden links {#all-links}
+
+Network security group and private DNS links are [hidden and counted](/learn/what-is-drawn#hidden-links). [`--all-links`](/reference/command#all-links) draws them. So does choosing `nsg` by name, with `--types` on [`--commands`](/reference/command#types), for those of security groups.
+
+## What the commands can't show {#cant-show}
+
+A missing link doesn't mean that two things aren't connected. Every summary ends by saying what can't be seen:
+
+- What an app connects to, if that is only in its settings or connection strings. Those hold passwords and are never asked for. Add such a link by hand.
+- What triggers what through Event Grid, where Azure Resource Graph doesn't hold the subscription.
+- What is inside a service, such as queues, containers and tables.
+- What runs inside a Kubernetes cluster. The [Kubernetes importer](/importers/kubernetes) draws that from its manifests.
+- Whether anything really passes along a link.
+
+An Application Gateway or load balancer back end given as an address or host name, not an id, isn't joined either. Role assignments aren't read yet.
 
 ## `--all` {#all}
 
-Draws the fittings too.
+Draws the fittings too, and all links.
 
 ## Results that are missing {#missing}
 

@@ -154,6 +154,8 @@ const commandsFor = ({ types = [], resourceGroups = [], subscriptions = [] }: Az
         types: asked,
         ...(resourceGroups.length && { resourceGroups }),
         ...(!wanted && { neededOnly: true }),
+        // Picking a type by name can change what is drawn of it.
+        ...(wanted && types.length && { named: true }),
       },
     );
   }
@@ -221,7 +223,11 @@ export const RESULT_FILES: readonly string[] = [
 /** The script to read and run, the plan of what it asks for, and the files it will write. */
 export const azureCommands = (
   options: AzureCommandOptions = {},
-): { readonly script: string; readonly plan: string; readonly files: readonly string[] } => {
+): {
+  readonly script: string;
+  readonly plan: string;
+  readonly files: readonly string[];
+} => {
   const commands = commandsFor(options);
   const step = (first: string, second: string, command: string) => `# ${first}\n# ${second}\n${command}`;
   const script = [

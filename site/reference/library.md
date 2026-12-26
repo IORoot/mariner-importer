@@ -77,6 +77,7 @@ The paths are the same as [the command's](/reference/command#every-import-type):
 | Name | The same as |
 |---|---|
 | `all` | [`--all`](/importers/azure#all), for [plumbing](/learn/what-is-drawn#plumbing) |
+| `allLinks` | [`--all-links`](/importers/azure#all-links) |
 
 ### `TerraformOptions` {#TerraformOptions}
 

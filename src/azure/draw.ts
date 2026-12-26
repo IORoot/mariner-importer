@@ -1,11 +1,13 @@
-/** Turns what was read from Azure into Nodes: what is drawn, and what it stands in. */
-import type { ImportedNode, Infrastructure } from "../infrastructure.ts";
+/** Turns what was read from Azure into Nodes and Links: what is drawn, what it stands in and what joins it. */
+import type { ImportedLink, ImportedNode, Infrastructure, LinkOperator } from "../infrastructure.ts";
 import { asRow, asRows, asText, type Results, type Row } from "./read.ts";
-import { type Kind, kindOfArm } from "./types.ts";
+import { callOf, type Kind, kindOfArm, rankOf } from "./types.ts";
 
 export interface DrawOptions {
   /** Draw fittings too. */
   readonly all?: boolean;
+  /** Draw the Links that are usually too many to read. `all` does too. */
+  readonly allLinks?: boolean;
 }
 
 /** Anything else isn't a type of Azure's, and is left alone. */
@@ -14,6 +16,20 @@ const NETWORK = "microsoft.network/virtualnetworks";
 const NSG = "microsoft.network/networksecuritygroups";
 const ROUTE_TABLE = "microsoft.network/routetables";
 const NAT_GATEWAY = "microsoft.network/natgateways";
+const INTERFACE = "microsoft.network/networkinterfaces";
+const CONNECTION = "microsoft.network/connections";
+const PRIVATE_ENDPOINT = "microsoft.network/privateendpoints";
+const PRIVATE_ZONE = "microsoft.network/privatednszones";
+const BASTION = "microsoft.network/bastionhosts";
+/** A resource's id, up to the name of the whole that any part of it belongs to. */
+const WHOLE_ID = /^\/subscriptions\/[^/]+(\/resourcegroups\/[^/]+)?\/providers\/[^/]+\/[^/]+\/[^/]+/;
+/** Where Azure Resource Graph, and so the diagram, stops. */
+const CANT_SHOW = `What the commands can't show, so a missing link doesn't mean there is no connection:
+  what an app connects to, if only its settings or connection strings say
+  what Event Grid triggers, where Azure Resource Graph doesn't hold the subscription
+  what is inside a service, such as queues, containers and tables
+  what runs inside a Kubernetes cluster
+  whether anything really passes along a link`;
 /** What lives in a subnet but says so only among the ids it holds. Others merely allow one in. */
 const PLACED_BY_IDS =
   /^microsoft\.(network\/(bastionhosts|azurefirewalls)|containerservice\/managedclusters|app\/managedenvironments|apimanagement\/service|cache\/redis|sql\/managedinstances|dbforpostgresql\/flexibleservers)$/;
@@ -29,10 +45,22 @@ const primaryFirst = (rows: Row[]) =>
   [...rows].sort((a, b) => Number(properties(b).primary === true) - Number(properties(a).primary === true));
 const subnetIn = (configurations: unknown) =>
   primaryFirst(asRows(configurations)).flatMap((one) => idOf(properties(one).subnet) ?? []);
+/** Every id held anywhere in a value. A stack, as a file may nest very deep. */
+const idsIn = (value: unknown): string[] => {
+  const found: string[] = [];
+  const left = [value];
+  while (left.length) {
+    const one = left.pop();
+    if (typeof one === "string") {
+      if (/^\/subscriptions\//i.test(one)) found.push(one.toLowerCase());
+    } else if (one !== null && typeof one === "object") for (const inner of Object.values(one)) left.push(inner);
+  }
+  return found;
+};
 
 export const drawAzure = (
   { subscriptions, groups, rows, unread }: Results,
-  { all = false }: DrawOptions = {},
+  { all = false, allLinks = false }: DrawOptions = {},
 ): Infrastructure => {
   const nodes = new Map<string, ImportedNode>();
   const leftOut = new Map<string, number>();
@@ -84,7 +112,13 @@ export const drawAzure = (
     if (!group) return parent;
     const key = `${parent}/resourcegroups/${group}`;
     const label = groupNames.get(key) ?? clean(asText(row.resourceGroup) ?? group);
-    return add({ key, type: "azure-resource-group", label, idHint: `resource-group-${label}`, parent });
+    return add({
+      key,
+      type: "azure-resource-group",
+      label,
+      idHint: `resource-group-${label}`,
+      parent,
+    });
   };
 
   // Each thing once, however many files or spellings it comes in.
@@ -93,7 +127,12 @@ export const drawAzure = (
     const key = keyOf(row.id);
     const armType = keyOf(row.type);
     if (!key || !armType || !ARM_TYPE.test(armType) || things.has(key)) continue;
-    things.set(key, { row, armType, kind: kindOfArm(armType, asText(row.kind)), isNeededOnly });
+    things.set(key, {
+      row,
+      armType,
+      kind: kindOfArm(armType, asText(row.kind)),
+      isNeededOnly,
+    });
   }
 
   const nameOf = (row: Row) => clean(asText(row.name) ?? keyOf(row.id)!.split("/").at(-1)!);
@@ -101,6 +140,7 @@ export const drawAzure = (
   /** Adds the Node of each subnet, and its network, the first time something needs it. */
   const subnets = new Map<string, () => string>();
   const networkOf = new Map<string, () => string | undefined>();
+  const networks = new Map<string, () => string>();
   const routed = new Map<string, Set<string>>();
   for (const [key, { row, armType, isNeededOnly }] of things) {
     if (armType !== NETWORK) continue;
@@ -116,13 +156,20 @@ export const drawAzure = (
       });
       return made;
     };
+    networks.set(key, network);
     const inside = asRows(row.subnets).flatMap((one) => {
       const name = asText(one.name);
       const subnet = keyOf(one.id) ?? (name && `${key}/subnets/${name.toLowerCase()}`);
       if (!subnet) return [];
       const label = clean(name ?? subnet.split("/").at(-1)!);
       const node = () =>
-        add({ key: subnet, type: "azure-subnet", label, idHint: `subnet-${label}`, parent: network() });
+        add({
+          key: subnet,
+          type: "azure-subnet",
+          label,
+          idHint: `subnet-${label}`,
+          parent: network(),
+        });
       subnets.set(subnet, node);
       networkOf.set(subnet, network);
       const table = idOf(properties(one).routeTable);
@@ -168,19 +215,25 @@ export const drawAzure = (
     }
     const isShared = found.length > 1 && (armType === NSG || armType === ROUTE_TABLE);
     const subnet = isShared ? undefined : found.find((one) => subnets.has(one));
-    return subnet ? subnets.get(subnet)!() : groupOf(row);
+    if (subnet) return subnets.get(subnet)!();
+    // A developer bastion names its network and no subnet.
+    const network = armType === BASTION ? idsIn(row.ids).find((id) => networks.has(id)) : undefined;
+    return network ? networks.get(network)!() : groupOf(row);
   };
 
+  const kinds = new Map<string, Kind>();
   for (const [key, { row, armType, kind, isNeededOnly }] of things) {
     // Networks are drawn already, and the other Platforms don't come as resources.
     // What wasn't chosen isn't missed.
     if (kind.is === "platform" || (isNeededOnly && !all)) continue;
-    if (kind.is === "plumbing" && !all) {
+    // A connection is the Link between two gateways, not a thing.
+    if ((kind.is === "plumbing" || armType === CONNECTION) && !all) {
       count(leftOut, armType);
       continue;
     }
     const name = nameOf(row);
     const parent = home(key, armType, row);
+    kinds.set(key, kind);
     const prefix = kind.product ? armType.split("/").at(-1)! : kind.type.replace(/^azure-/, "");
     add({
       key,
@@ -193,6 +246,100 @@ export const drawAzure = (
     if (kind.product) count(plainly, armType);
   }
 
+  /** The machine or scale set each network interface belongs to. */
+  const owners = new Map<string, string>();
+  for (const [key, { row, armType }] of things) {
+    const machine = armType === INTERFACE ? keyOf(row.virtualMachine) : undefined;
+    if (machine) owners.set(key, machine);
+    for (const one of asRows(row.networkInterfaces)) if (idOf(one)) owners.set(idOf(one)!, key);
+  }
+
+  const unreadIds = new Set<string>();
+  /** The Node that stands for an id: its own, or that of what it is a part or fitting of. */
+  const nodeOf = (id: string): string | undefined => {
+    const whole = WHOLE_ID.exec(id)?.[0];
+    if (!whole) return undefined;
+    for (let at = id; at.length >= whole.length; at = at.replace(/\/[^/]*\/[^/]*$/, "")) {
+      if (nodes.has(at)) return at;
+      if (subnets.has(at)) return undefined;
+      const thing = things.get(at);
+      if (thing?.armType === INTERFACE) {
+        const owner = owners.get(at);
+        return owner === undefined || owner === at ? undefined : nodeOf(owner);
+      }
+      if (thing && at === whole) return undefined;
+    }
+    unreadIds.add(whole);
+    return undefined;
+  };
+
+  const links = new Map<string, ImportedLink>();
+  /** Links left out, and what they are, by what they join. */
+  const hidden = new Map<string, string>();
+  const showAll = all || allLinks;
+  const showGroups = showAll || rows.some(({ row, isNamed }) => isNamed && keyOf(row.type) === NSG);
+  const isWithin = (inner: string, outer: string) => {
+    for (let at = nodes.get(inner)?.parent; at; at = nodes.get(at)?.parent) if (at === outer) return true;
+    return false;
+  };
+  /** The first reason two things are joined is the one drawn, so those that say most come first. */
+  const link = (from: string | undefined, to: string | undefined, operator?: LinkOperator, label?: string) => {
+    if (!from || !to || from === to || isWithin(from, to) || isWithin(to, from)) return;
+    const pair = [from, to].sort().join(" & ");
+    if (links.has(pair)) return;
+    const ends = [from, to];
+    const isOf = (type: string) => ends.some((end) => things.get(end)?.armType === type);
+    const detail =
+      isOf(NSG) && !showGroups ? "security group links" : isOf(PRIVATE_ZONE) && !showAll ? "private DNS links" : "";
+    if (detail) {
+      hidden.set(pair, detail);
+      return;
+    }
+    let drawn = operator;
+    if (!drawn) {
+      const [a, b] = ends.map((end) => kinds.get(end));
+      const call = callOf(a && rankOf(a), b && rankOf(b));
+      drawn = call ? "-->" : "---";
+      if (call === "back") ends.reverse();
+    }
+    links.set(pair, {
+      key: pair,
+      from: ends[0]!,
+      to: ends[1]!,
+      operator: drawn,
+      ...(label && { label }),
+    });
+  };
+  /** Both ends are looked up, so that each one that wasn't read is counted. */
+  const join = (from: unknown, to: unknown, operator?: LinkOperator, label?: string) => {
+    const [a, b] = [from, to].map((id) => nodeOf(keyOf(id) ?? ""));
+    link(a, b, operator, label);
+  };
+
+  for (const [key, { row, armType }] of things) {
+    if (armType === NETWORK)
+      for (const one of asRows(row.peerings)) join(key, idOf(properties(one).remoteVirtualNetwork), "<-->", "Peering");
+    if (armType === CONNECTION) {
+      const type = asText(row.connectionType);
+      join(row.gateway, row.otherGateway ?? row.localGateway ?? row.circuit, "<-->", type && clean(type));
+    }
+    if (armType === PRIVATE_ENDPOINT)
+      for (const one of [...asRows(row.connections), ...asRows(row.manualConnections)])
+        join(key, properties(one).privateLinkServiceId, "-->");
+    if (armType.startsWith("microsoft.eventgrid/") && row.source != null) join(row.source, key, "-->", "Events");
+  }
+  // Then any other id of something drawn. A network's subnets list what is in them, which is placing, not joining.
+  for (const [key, { row, armType }] of things) {
+    if (armType === NETWORK || armType === CONNECTION) continue;
+    const { id: _own, ids, ...held } = row;
+    // A subnet among the ids found inside is one that is let in, by a firewall rule: no join.
+    const found = [...idsIn(held), ...idsIn(ids).filter((id) => !id.includes("/subnets/"))];
+    const from = nodeOf(key);
+    for (const id of found) link(from, nodeOf(id));
+  }
+  for (const [pair, detail] of hidden) if (!links.has(pair)) count(leftOut, detail);
+  if (unreadIds.size) leftOut.set("ids of things that weren't read", unreadIds.size);
+
   // An empty group would only be in the way, but mustn't go missing unsaid.
   for (const key of groupNames.keys())
     if (!nodes.has(key)) count(leftOut, "resource groups with nothing drawn in them");
@@ -200,12 +347,13 @@ export const drawAzure = (
   return {
     importType: "azure",
     nodes: [...nodes.values()],
-    links: [],
+    links: [...links.values()],
     moved: [],
     notes: {
       warnings: unread.map(([file, why]) => `${file} ${why}, so it wasn't read. Run its command again.`),
       leftOut,
       plain: plainly,
+      footnote: CANT_SHOW,
     },
   };
 };

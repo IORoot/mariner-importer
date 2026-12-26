@@ -81,6 +81,7 @@ test("chosen types bring what places them, and say so", () => {
     file: "virtual-machines.json",
     kind: "virtual-machines",
     types: ["microsoft.compute/virtualmachines"],
+    named: true,
   });
   expect(files({ types: ["storage-account"] })).toEqual(["subscriptions", "resource-groups", "storage-accounts"]);
   expect(files({ types: ["contoso.things/widgets"] })).toEqual(["subscriptions", "resource-groups", "chosen-types"]);

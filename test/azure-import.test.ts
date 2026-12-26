@@ -57,6 +57,8 @@ test("subscriptions, groups, networks and subnets, with each thing where it is",
     new Map([
       ["microsoft.network/networkinterfaces", 1],
       ["microsoft.web/serverfarms", 1],
+      // One NSG on two subnets, joined to both. One on the subnet it stands in needs no Link.
+      ["security group links", 2],
     ]),
   );
   expect(notes.warnings).toEqual([]);
@@ -132,6 +134,8 @@ test("each kind of thing that says where it is stands there", async () => {
     cluster: "inside",
     vault: "rg",
   });
+  // The NAT gateway serves the subnet. The vault only lets it in, which is no join.
+  expect(await joins(source)).toEqual(["nat --- inside"]);
 });
 
 test("fittings are drawn with --all, and a route table stands as an NSG does", async () => {
@@ -226,4 +230,235 @@ test("the commands' own plan is one the folder can be read by", async () => {
     "network-interfaces.json",
     "virtual-machines.json",
   ]);
+});
+
+/** Every Link, with the label of each end. */
+const joins = async (source: string) => {
+  await parse(source);
+  const labels = new Map(
+    [...source.matchAll(/^\s*[\w-]+ ([\w-]+) "([^"]*)"/gm)].map(([, key, label]) => [key!, label!.split("\\n")[0]!]),
+  );
+  return [...source.matchAll(/^([\w-]+) (-->|---|<-->) ([\w-]+)(.*?) \[id: /gm)]
+    .map(([, from, operator, to, label]) => `${labels.get(from!)} ${operator} ${labels.get(to!)}${label}`)
+    .sort();
+};
+const ref = (type: string, name: string) => ({ id: id(type, name) });
+const pool = (balancer: string) => [{ id: `${id("Network/loadBalancers", balancer)}/backendAddressPools/p` }];
+
+test("things are joined where Azure joins them, once, the way the calls go", async () => {
+  const peering = (to: string) => ({
+    properties: { remoteVirtualNetwork: ref("Network/virtualNetworks", to) },
+  });
+  const nic = `${id("Network/networkInterfaces", "nic")}/ipConfigurations/a`;
+  await results({
+    "virtual-networks": [
+      { ...network("net", "inside"), peerings: [peering("other")] },
+      { ...network("other", "b"), peerings: [peering("net")] },
+    ],
+    "network-interfaces": [
+      row("Network/networkInterfaces", "nic", {
+        ipConfigurations: [
+          {
+            properties: {
+              subnet: { id: subnetId },
+              loadBalancerBackendAddressPools: pool("lb"),
+            },
+          },
+        ],
+        virtualMachine: id("Compute/virtualMachines", "vm"),
+      }),
+    ],
+    "virtual-machines": [
+      row("Compute/virtualMachines", "vm", {
+        networkInterfaces: [ref("Network/networkInterfaces", "nic")],
+        osDisk: id("Compute/disks", "os"),
+        dataDisks: [{ managedDisk: ref("Compute/disks", "data") }],
+      }),
+    ],
+    disks: [
+      row("Compute/disks", "os", {
+        managedBy: id("Compute/virtualMachines", "vm"),
+      }),
+      row("Compute/disks", "data"),
+    ],
+    "load-balancers": [
+      row("Network/loadBalancers", "lb", {
+        backends: [{ properties: { backendIPConfigurations: [{ id: nic }] } }],
+      }),
+    ],
+    "scale-sets": [
+      row("Compute/virtualMachineScaleSets", "set", {
+        networkInterfaces: [
+          {
+            properties: {
+              ipConfigurations: [{ properties: { loadBalancerBackendAddressPools: pool("lb") } }],
+            },
+          },
+        ],
+      }),
+    ],
+    "application-gateways": [
+      row("Network/applicationGateways", "agw", {
+        backends: [
+          {
+            properties: {
+              backendIPConfigurations: [{ id: nic.toUpperCase() }],
+            },
+          },
+        ],
+      }),
+    ],
+    "private-endpoints": [
+      row("Network/privateEndpoints", "pe", {
+        subnet: subnetId,
+        connections: [
+          {
+            properties: {
+              privateLinkServiceId: id("Storage/storageAccounts", "store"),
+            },
+          },
+        ],
+      }),
+    ],
+    // The account names its endpoint too.
+    "storage-accounts": [
+      row("Storage/storageAccounts", "store", {
+        ids: [id("Network/privateEndpoints", "pe")],
+      }),
+    ],
+    "vpn-gateways": [row("Network/virtualNetworkGateways", "vpn")],
+    "gateway-connections": [
+      row("Network/localNetworkGateways", "office"),
+      row("Network/connections", "tunnel", {
+        connectionType: "IPsec",
+        gateway: id("Network/virtualNetworkGateways", "vpn"),
+        localGateway: id("Network/localNetworkGateways", "office"),
+      }),
+    ],
+    "event-grid": [
+      row("EventGrid/systemTopics", "topic", {
+        source: id("Storage/storageAccounts", "store"),
+        ids: [id("Storage/storageAccounts", "store")],
+      }),
+    ],
+    "application-security-groups": [row("Network/applicationSecurityGroups", "asg")],
+    // Anything else that holds an id.
+    "web-apps": [
+      row("Web/sites", "app", {
+        ids: [`${id("KeyVault/vaults", "vault")}/secrets/s`],
+      }),
+    ],
+    "key-vaults": [row("KeyVault/vaults", "vault")],
+  });
+  const { source, notes } = await importAzure(at);
+  expect(await joins(source)).toEqual([
+    "agw --> vm",
+    "app --> vault",
+    "lb --> set",
+    "lb --> vm",
+    "net <--> other : Peering",
+    "pe --> store",
+    "store --> topic : Events",
+    "vm --> data",
+    "vm --> os",
+    "vpn <--> office : IPsec",
+  ]);
+  expect(notes.leftOut.has("ids of things that weren't read")).toBe(false);
+});
+
+test("an application security group is joined to its members, and ids of what wasn't read are counted", async () => {
+  await results({
+    "network-interfaces": [
+      row("Network/networkInterfaces", "nic", {
+        ipConfigurations: [
+          {
+            properties: {
+              applicationSecurityGroups: [ref("Network/applicationSecurityGroups", "asg")],
+            },
+          },
+        ],
+      }),
+    ],
+    "virtual-machines": [
+      row("Compute/virtualMachines", "vm", {
+        networkInterfaces: [ref("Network/networkInterfaces", "nic")],
+      }),
+    ],
+    "application-security-groups": [row("Network/applicationSecurityGroups", "asg")],
+    "web-apps": [
+      row("Web/sites", "app", {
+        ids: [id("KeyVault/vaults", "gone"), `${id("KeyVault/vaults", "gone")}/keys/k`, id("Cache/redis", "gone")],
+      }),
+    ],
+  });
+  const { source, notes } = await importAzure(at);
+  expect(await standing(source)).toMatchObject({ asg: "rg" });
+  expect(await joins(source)).toEqual(["vm --- asg"]);
+  expect(notes.leftOut.get("ids of things that weren't read")).toBe(2);
+});
+
+test("security group and private DNS links are counted, unless asked for", async () => {
+  const zone = "Network/privateDnsZones";
+  await results({
+    "virtual-networks": [network("net", "inside")],
+    "network-security-groups": [
+      row("Network/networkSecurityGroups", "nsg", {
+        networkInterfaces: [ref("Network/networkInterfaces", "nic")],
+      }),
+    ],
+    "network-interfaces": [
+      row("Network/networkInterfaces", "nic", {
+        virtualMachine: id("Compute/virtualMachines", "vm"),
+      }),
+    ],
+    "virtual-machines": [row("Compute/virtualMachines", "vm")],
+    dns: [
+      row(zone, "zone"),
+      {
+        ...row(zone, "zone"),
+        id: `${id(zone, "zone")}/virtualNetworkLinks/l`,
+        type: "microsoft.network/privatednszones/virtualnetworklinks",
+        ids: [id("Network/virtualNetworks", "net")],
+      },
+    ],
+  });
+  const hidden = await importAzure(at);
+  expect(await joins(hidden.source)).toEqual([]);
+  expect(hidden.notes.leftOut.get("security group links")).toBe(1);
+  expect(hidden.notes.leftOut.get("private DNS links")).toBe(1);
+  const all = ["nsg --- vm", "zone --- net"];
+  expect(await joins((await importAzure(at, { allLinks: true })).source)).toEqual(all);
+  expect(await joins((await importAzure(at, { all: true })).source)).toEqual(expect.arrayContaining(["zone --- net"]));
+
+  // Picked by name, as the plan says.
+  const plan = JSON.parse(await readFile(join(at, "plan.json"), "utf8")) as {
+    results: { file: string }[];
+  };
+  const named = JSON.parse(azureCommands({ types: ["nsg"] }).plan) as {
+    results: { file: string }[];
+  };
+  const wanted = named.results.find((one) => one.file === "network-security-groups.json");
+  plan.results = plan.results.map((one) => (one.file === wanted?.file ? wanted : one));
+  await writeFile(join(at, "plan.json"), JSON.stringify(plan));
+  expect(await joins((await importAzure(at)).source)).toEqual(["nsg --- vm"]);
+});
+
+test("a bastion that names only a virtual network stands in it", async () => {
+  await results({
+    "virtual-networks": [network("net", "inside")],
+    bastions: [
+      row("Network/bastionHosts", "bastion", {
+        ids: [id("Network/virtualNetworks", "net")],
+      }),
+    ],
+  });
+  const { source } = await importAzure(at);
+  expect(await standing(source)).toMatchObject({ bastion: "net" });
+  expect(await joins(source)).toEqual([]);
+});
+
+test("every summary ends with what the commands can't show", async () => {
+  expect(await run(["azure", FIXTURE, "-o", join(at, "live.mariner")])).toBe(0);
+  const summary = said[0]!;
+  expect(summary).toMatch(/What the commands can't show[^]*Kubernetes[^]*passes along a link$/);
 });

@@ -10,10 +10,15 @@ export type Row = Readonly<Record<string, unknown>>;
 export interface Results {
   readonly subscriptions: readonly Row[];
   readonly groups: readonly Row[];
-  /** Each row of the other files, and whether it was asked for only to place or join something else. */
-  readonly rows: readonly { readonly row: Row; readonly isNeededOnly: boolean }[];
+  /** Each row of the other files, and how it was asked for: only to place or join something else, or by name. */
+  readonly rows: readonly ({ readonly row: Row } & Asked)[];
   /** The files that count as not read, each with why. */
   readonly unread: readonly (readonly [file: string, why: string])[];
+}
+
+interface Asked {
+  readonly isNeededOnly: boolean;
+  readonly isNamed: boolean;
 }
 
 export const asRow = (value: unknown): Row =>
@@ -38,15 +43,29 @@ const parsed = async (path: string): Promise<{ readonly json: unknown } | { read
 };
 
 /** What `plan.json` says was asked for, or else what the commands ask for when nothing narrows them. */
-const planned = async (folder: string): Promise<readonly { file: string; isNeededOnly: boolean }[]> => {
+const planned = async (folder: string): Promise<readonly ({ file: string } & Asked)[]> => {
   const plan = await parsed(join(folder, "plan.json"));
   const results = "json" in plan ? asRows(asRow(plan.json).results) : [];
   // Only our own file names, whatever the plan says.
   const asked = results.flatMap((result) => {
     const file = asText(result.file);
-    return file && RESULT_FILES.includes(file) ? [{ file, isNeededOnly: result.neededOnly === true }] : [];
+    return file && RESULT_FILES.includes(file)
+      ? [
+          {
+            file,
+            isNeededOnly: result.neededOnly === true,
+            isNamed: result.named === true,
+          },
+        ]
+      : [];
   });
-  return asked.length ? asked : azureCommands().files.map((file) => ({ file, isNeededOnly: false }));
+  return asked.length
+    ? asked
+    : azureCommands().files.map((file) => ({
+        file,
+        isNeededOnly: false,
+        isNamed: false,
+      }));
 };
 
 export const readResults = async (folder: string): Promise<Results> => {
@@ -57,11 +76,11 @@ export const readResults = async (folder: string): Promise<Results> => {
   if (!isFolder) throw new ImportError(`There is no folder at ${folder}.`);
   let subscriptions: Row[] = [];
   let groups: Row[] = [];
-  const rows: { row: Row; isNeededOnly: boolean }[] = [];
+  const rows: ({ row: Row } & Asked)[] = [];
   const unread: (readonly [string, string])[] = [];
   const unfinished: string[] = [];
   let read = 0;
-  for (const { file, isNeededOnly } of await planned(folder)) {
+  for (const { file, ...asked } of await planned(folder)) {
     const result = await parsed(join(folder, file));
     if ("why" in result) {
       unread.push([file, result.why]);
@@ -78,7 +97,7 @@ export const readResults = async (folder: string): Promise<Results> => {
     if (asRow(result.json).skip_token != null) unfinished.push(file);
     if (isAccounts) subscriptions = asRows(data);
     else if (file === "resource-groups.json") groups = asRows(data);
-    else for (const row of asRows(data)) rows.push({ row, isNeededOnly });
+    else for (const row of asRows(data)) rows.push({ row, ...asked });
   }
   if (!read)
     throw new ImportError(
