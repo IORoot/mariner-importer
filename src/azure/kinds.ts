@@ -28,6 +28,10 @@ export const IDS = 'ids = extract_all(@"(?i)(/subscriptions/[0-9a-f-]{36}(?:/[\\
  */
 export const IDENTITY = ["principalId = identity.principalId", "userAssigned = identity.userAssignedIdentities"];
 
+/** Only the names of the vaults that certificate settings point into: no certificate or secret comes with them. */
+const CERTIFICATE_VAULTS =
+  'vaults = extract_all(@"(?i)https://([a-z0-9-]+)\\.vault\\.", strcat(tostring(properties.sslCertificates), tostring(properties.trustedRootCertificates)))';
+
 const NETWORKED = ["virtual-networks"];
 const WIRED = ["network-interfaces", "virtual-networks"];
 
@@ -165,13 +169,14 @@ export const KINDS: readonly AzureKind[] = [
     "app-gateway",
     "network/applicationgateways",
     [
-      "Reads your application gateways: their subnet, front ends and back ends. No certificates.",
+      "Reads your application gateways: their subnet, front ends and back ends, and certificate vault names. No certificates.",
       "Used to draw each one and join it to what it serves. Skip it and none appear.",
     ],
     [
       "gatewayConfigurations = properties.gatewayIPConfigurations",
       "frontends = properties.frontendIPConfigurations",
       "backends = properties.backendAddressPools",
+      CERTIFICATE_VAULTS,
       ...IDENTITY,
     ],
     WIRED,

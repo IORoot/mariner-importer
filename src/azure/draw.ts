@@ -39,6 +39,8 @@ const EXTENSION = "microsoft.compute/virtualmachines/extensions";
 const DISK = "microsoft.compute/disks";
 const AVAILABILITY_SET = "microsoft.compute/availabilitysets";
 const PLAN = "microsoft.web/serverfarms";
+const APP_GATEWAY = "microsoft.network/applicationgateways";
+const VAULT = "microsoft.keyvault/vaults";
 /** What can be a Part, in the order they stand beside what they belong to. */
 const PART_ORDER = [INTERFACE, PUBLIC_IP, DISK, EXTENSION, AVAILABILITY_SET, PLAN];
 /** What a public IP can belong to. Others, such as a DNS record or a traffic manager, only point at it. */
@@ -336,6 +338,7 @@ export const drawAzure = (
 
   let hasNoRules = false;
   let hasNoPolicyRules = false;
+  let hasNoVaults = false;
   const kinds = new Map<string, Kind>();
   /** The Nodes each Part is drawn beside. */
   const parts = new Map<string, string[]>();
@@ -477,6 +480,22 @@ export const drawAzure = (
     for (const a of starts!) for (const b of ends!) link(a, b, operator, label);
   };
 
+  // Before the other joins, as the gateway's identity may have a role on the same vault.
+  const vaults = new Map(
+    [...things].flatMap(([key, { row, armType }]) => (armType === VAULT ? [[nameOf(row).toLowerCase(), key]] : [])),
+  );
+  for (const [key, { row, armType }] of things) {
+    if (armType !== APP_GATEWAY) continue;
+    // Results from before vault names were asked for don't have the column at all.
+    if (!("vaults" in row)) hasNoVaults = true;
+    for (const name of Array.isArray(row.vaults) ? row.vaults : []) {
+      const said = asText(name)?.toLowerCase();
+      if (!said) continue;
+      const vault = vaults.get(said);
+      if (!vault) unreadIds.add(`vault ${said}`);
+      else for (const to of nodesOf(vault)) link(key, to, "-->", "Certificates", false, false, "certificate");
+    }
+  }
   for (const [from, to] of placed) link(from, to, "---", undefined, false, true);
   for (const [part, of] of parts) for (const owner of of) link(owner, part, undefined, undefined, false, false, "part");
   for (const [key, { row, armType }] of things) {
@@ -563,6 +582,11 @@ export const drawAzure = (
         ...(hasNoPolicyRules
           ? [
               "The results hold no rules for your web application firewall policies, as they weren't asked for then. Write the commands again with --commands and --force, and run them.",
+            ]
+          : []),
+        ...(hasNoVaults
+          ? [
+              "application-gateways.json holds no vault names, as its command didn't ask for them then. Write the commands again with --commands and --force, and run them.",
             ]
           : []),
       ],

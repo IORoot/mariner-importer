@@ -55,7 +55,7 @@ const asId = (text: string): string => {
 const iconAttribute = (icon: string) => `icon: https://cdn.simpleicons.org/${icon} on top`;
 
 /** Green and red are kept for allow and deny. */
-const COLOURS: Record<LinkMeaning, string> = { part: "#2563eb" };
+const COLOURS: Record<LinkMeaning, string> = { part: "#2563eb", certificate: "#7c3aed" };
 
 const linkText = (
   id: string,

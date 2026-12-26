@@ -73,6 +73,7 @@ const estate = (names = ["vm-a", "vm-b", "vm-c"]) => {
         "agw",
         {
           gatewayConfigurations: [{ properties: inside("gate") }],
+          vaults: [],
           frontends: [{ properties: { publicIPAddress: ref("Network/publicIPAddresses", "agw-ip", "rg-net") } }],
         },
         "rg-net",

@@ -18,7 +18,7 @@ const row = (type: string, name: string, more: object = {}) => ({
   ...more,
 });
 const POLICY = "Network/applicationGatewayWebApplicationFirewallPolicies";
-const gateway = row("Network/applicationGateways", "agw-shop");
+const gateway = row("Network/applicationGateways", "agw-shop", { vaults: [] });
 const rule = (name: string, priority: number, action: string, more: object = {}) => ({
   name,
   priority,
