@@ -3,7 +3,7 @@
  * start a program or open a connection.
  */
 import { ImportError } from "../infrastructure.ts";
-import { type AzureKind, IDS, KINDS } from "./kinds.ts";
+import { type AzureKind, IDENTITY, IDS, KINDS } from "./kinds.ts";
 
 export interface AzureCommandOptions {
   /** Short names such as `vm`, or Azure's such as `microsoft.compute/virtualmachines`. Everything, if empty. */
@@ -81,6 +81,8 @@ const neededBy = (chosen: ReadonlyMap<AzureKind, unknown>) => {
   return needed;
 };
 
+const holdsIdentity = (kind: AzureKind) => IDENTITY.every((field) => kind.fields.includes(field));
+
 const commandsFor = ({ types = [], resourceGroups = [], subscriptions = [] }: AzureCommandOptions): Command[] => {
   for (const id of subscriptions)
     if (!GUID.test(id))
@@ -112,11 +114,12 @@ const commandsFor = ({ types = [], resourceGroups = [], subscriptions = [] }: Az
     comment: Command["comment"],
     lines: readonly string[],
     asked: Command["asked"],
+    narrowedTo: readonly string[] = ids,
   ): void => {
     commands.push({
       file: `${file}.json`,
       comment,
-      command: graph([...lines, "order by id asc"], ids, `${file}.json`),
+      command: graph([...lines, "order by id asc"], narrowedTo, `${file}.json`),
       asked,
     });
   };
@@ -140,9 +143,10 @@ const commandsFor = ({ types = [], resourceGroups = [], subscriptions = [] }: Az
     const wanted = chosen.get(kind);
     if (!wanted && !needed.has(kind.file)) continue;
     const asked = [...(wanted ?? kind.types)];
+    const reads = holdsIdentity(kind) ? `${kind.reads} And their identities' ids.` : kind.reads;
     query(
       kind.file,
-      wanted ? [kind.reads, kind.use] : [kind.reads, `Only to place or join what you chose. ${kind.use}`],
+      wanted ? [reads, kind.use] : [reads, `Only to place or join what you chose. ${kind.use}`],
       [
         "resources",
         `where type in~ (${kqlList(asked)})`,
@@ -184,24 +188,59 @@ const commandsFor = ({ types = [], resourceGroups = [], subscriptions = [] }: Az
       others.length ? "chosen-types" : "other-types",
       others.length
         ? [
-            "Reads the other types you chose: names, resource groups, and the ids of what each uses.",
+            "Reads the other types you chose: names, resource groups, identity ids, and what each uses.",
             "Used to draw them as plain shapes. Skip it and they don't appear.",
           ]
         : [
-            "Reads everything else: names, types, resource groups, and the ids of what each uses.",
+            "Reads everything else: names, types, resource groups, identity ids, and what each uses.",
             "Used to draw them as plain shapes. Skip it and types with no command above don't appear.",
           ],
       [
         "resources",
         others.length ? `where type in~ (${kqlList(others)})` : `where type !in~ (${kqlList(known)})`,
         ...inGroups,
-        `project ${COMMON}, ${IDS}`,
+        `project ${COMMON}, ${[IDS, ...IDENTITY].join(", ")}`,
       ],
       {
         kind: "other",
         ...(others.length ? { types: others } : { exceptTypes: known }),
         ...(resourceGroups.length && { resourceGroups }),
       },
+    );
+  }
+
+  // Of no use unless something that can hold an identity is read.
+  if (others.length || [...chosen.keys()].some(holdsIdentity)) {
+    const only = types.length ? "Only to join what you chose. " : "";
+    query(
+      "role-assignments",
+      [
+        "Reads which roles your apps and services have, and over what. Never those of people or groups.",
+        `${only}Used to show what each may use, with --all-links. Skip it and those links are missing.`,
+      ],
+      [
+        "authorizationresources",
+        'where type =~ "microsoft.authorization/roleassignments"',
+        'where tostring(properties.principalType) =~ "ServicePrincipal"',
+        ...inGroups,
+        "project id, principalId = properties.principalId, roleDefinitionId = properties.roleDefinitionId, scope = properties.scope",
+      ],
+      { kind: "role-assignments", ...(resourceGroups.length && { resourceGroups }) },
+    );
+    // Built-in roles belong to no subscription, so this one isn't narrowed to any.
+    query(
+      "role-names",
+      [
+        "Reads the names of the roles there are, built in and your own.",
+        `${only}Used to label those links with the role. Skip it and they have no role's name.`,
+      ],
+      [
+        "authorizationresources",
+        'where type =~ "microsoft.authorization/roledefinitions"',
+        "project id, roleName = properties.roleName",
+      ],
+      { kind: "role-names" },
+      [],
     );
   }
   return commands;
@@ -218,6 +257,8 @@ export const RESULT_FILES: readonly string[] = [
   "virtual-networks-elsewhere",
   "chosen-types",
   "other-types",
+  "role-assignments",
+  "role-names",
 ].map((name) => `${name}.json`);
 
 /** The script to read and run, the plan of what it asks for, and the files it will write. */

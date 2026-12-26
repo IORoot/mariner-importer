@@ -23,7 +23,7 @@ node src/cli.ts terraform ./infra -o infra.mariner
 node src/cli.ts compose ./app -o app.mariner
 node src/cli.ts kubernetes ./deploy -o cluster.mariner
 node src/cli.ts azure --commands ./azure   # then: sh ./azure/commands.sh
-node src/cli.ts azure ./azure -o live.mariner
+node src/cli.ts azure ./azure -o live.mariner   # --all-links shows which apps may use what
 ```
 
 Run the same command again after the code changes. The code decides what exists; your labels, colours, positions, ids and hand-added things are kept, and what you deleted stays deleted. That relies on `infra.mariner.import.json`, written beside the diagram: commit both.

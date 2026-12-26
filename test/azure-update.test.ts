@@ -283,3 +283,20 @@ test("--dry-run lists every removal, counts what wasn't read and writes nothing"
   expect(said.join("\n")).toContain("2 kept as they were, as they weren't read.");
   expect(await readFile(output, "utf8")).toBe(before);
 });
+
+test("results from before roles were asked for remove nothing", async () => {
+  const files = {
+    ...everything(),
+    "web-apps": [row("Web/sites", "app", { principalId: "aaaaaaaa-1111-0000-0000-000000000001" })],
+    "role-assignments": [
+      { principalId: "aaaaaaaa-1111-0000-0000-000000000001", scope: storage("store").id, roleDefinitionId: "/r" },
+    ],
+  };
+  await azure(files);
+  const made = await importAzure(at, { allLinks: true });
+  await azure(everything());
+  const plan = JSON.parse(await readFile(join(at, "plan.json"), "utf8")) as { results: { file: string }[] };
+  plan.results = plan.results.filter((one) => !one.file.startsWith("role-") && one.file !== "web-apps.json");
+  await writeFile(join(at, "plan.json"), JSON.stringify(plan));
+  expect((await importAzure(at, {}, made)).source).toBe(made.source);
+});

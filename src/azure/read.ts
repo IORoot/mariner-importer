@@ -10,6 +10,9 @@ export type Row = Readonly<Record<string, unknown>>;
 export interface Results {
   readonly subscriptions: readonly Row[];
   readonly groups: readonly Row[];
+  /** The roles that apps and services have, and the names of the roles there are. */
+  readonly assignments: readonly Row[];
+  readonly roles: readonly Row[];
   /** Each row of the other files, and how it was asked for: only to place or join something else, or by name. */
   readonly rows: readonly ({ readonly row: Row } & Asked)[];
   /** The files that count as not read, each with why. */
@@ -74,9 +77,7 @@ const planned = async (
     files.some(({ asked }) => asked.resourceGroups || asked.notResourceGroups || asked.neededOnly) ||
     azureCommands().files.some((file) => !files.some((one) => one.file === file));
   return {
-    files: files.length
-      ? files
-      : azureCommands().files.map((file) => ({ file, isNeededOnly: false, isNamed: false })),
+    files: files.length ? files : azureCommands().files.map((file) => ({ file, isNeededOnly: false, isNamed: false })),
     isNarrowed,
   };
 };
@@ -89,6 +90,9 @@ export const readResults = async (folder: string): Promise<Results> => {
   if (!isFolder) throw new ImportError(`There is no folder at ${folder}.`);
   let subscriptions: Row[] = [];
   let groups: Row[] = [];
+  let assignments: Row[] = [];
+  let roles: Row[] = [];
+  const short: (readonly [string, string])[] = [];
   const rows: ({ row: Row } & Asked)[] = [];
   const unread: (readonly [string, string])[] = [];
   const unfinished: string[] = [];
@@ -115,10 +119,15 @@ export const readResults = async (folder: string): Promise<Results> => {
       continue;
     }
     read++;
-    if (asRow(result.json).skip_token != null) unfinished.push(file);
-    if (asked) finished.push(asked);
+    // Missing role names only cost labels, so they don't stop the import.
+    const isCut = asRow(result.json).skip_token != null;
+    if (isCut && file === "role-names.json") short.push([file, "doesn't hold every result"]);
+    else if (isCut) unfinished.push(file);
+    if (asked && !isCut) finished.push(asked);
     if (isAccounts) subscriptions = asRows(data);
     else if (file === "resource-groups.json") groups = asRows(data);
+    else if (file === "role-assignments.json") assignments = asRows(data);
+    else if (file === "role-names.json") roles = asRows(data);
     else for (const row of asRows(data)) rows.push({ row, isNeededOnly, isNamed });
   }
   if (!read)
@@ -131,5 +140,6 @@ export const readResults = async (folder: string): Promise<Results> => {
     );
   const isWhole = !isNarrowed && finished.length === files.length;
   const hasPlan = files.some((one) => one.asked);
-  return { subscriptions, groups, rows, unread, finished, isWhole, hasPlan };
+  unread.push(...short);
+  return { subscriptions, groups, assignments, roles, rows, unread, finished, isWhole, hasPlan };
 };

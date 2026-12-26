@@ -125,7 +125,7 @@ With [`--dry-run`](#dry-run) the script is printed and nothing is written. `--ou
 
 ### `--types` {#types}
 
-Only these types, separated by commas. Give Azure's name, such as `microsoft.compute/virtualmachines`, or a short one, such as `vm` or `nsg`. What is needed to place them, such as networks for virtual machines, gets commands too, which say so.
+Only these types, separated by commas. Give Azure's name, such as `microsoft.compute/virtualmachines`, or a short one, such as `vm` or `nsg`. What is needed to place them, such as networks for virtual machines, gets commands too, which say so. The two for [roles](/importers/azure#roles) are written only if a chosen type can have an identity.
 
 ```sh
 mariner-import azure --commands ./azure --types vm,nsg

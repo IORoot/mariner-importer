@@ -22,6 +22,12 @@ export interface AzureKind {
  */
 export const IDS = 'ids = extract_all(@"(?i)(/subscriptions/[0-9a-f-]{36}(?:/[\\w.()-]+)+)", tostring(properties))';
 
+/**
+ * The ids of the identities a thing holds, its own and shared ones, by which role assignments name it. Nothing
+ * secret comes with them.
+ */
+export const IDENTITY = ["principalId = identity.principalId", "userAssigned = identity.userAssignedIdentities"];
+
 const NETWORKED = ["virtual-networks"];
 const WIRED = ["network-interfaces", "virtual-networks"];
 
@@ -43,7 +49,14 @@ const kind = (
 });
 
 /** A kind that is drawn by itself, so that all there is to say is what it is. */
-const plain = (file: string, names: string, types: string, what: string, needs?: readonly string[]): AzureKind =>
+const plain = (
+  file: string,
+  names: string,
+  types: string,
+  what: string,
+  needs?: readonly string[],
+  more: readonly string[] = [],
+): AzureKind =>
   kind(
     file,
     names,
@@ -52,7 +65,7 @@ const plain = (file: string, names: string, types: string, what: string, needs?:
       `Reads your ${what}: names, resource groups, and the ids of what each one uses.`,
       `Used to draw and join your ${what}. Skip it and none of them appear in the diagram.`,
     ],
-    [IDS],
+    [IDS, ...more],
     needs,
   );
 
@@ -94,6 +107,7 @@ export const KINDS: readonly AzureKind[] = [
       "networkInterfaces = properties.networkProfile.networkInterfaces",
       "osDisk = properties.storageProfile.osDisk.managedDisk.id",
       "dataDisks = properties.storageProfile.dataDisks",
+      ...IDENTITY,
     ],
     WIRED,
   ),
@@ -105,7 +119,7 @@ export const KINDS: readonly AzureKind[] = [
       "Reads your scale sets: their names and the subnets their machines join.",
       "Used to draw each scale set in its subnet. Skip it and none appear in the diagram.",
     ],
-    ["networkInterfaces = properties.virtualMachineProfile.networkProfile.networkInterfaceConfigurations"],
+    ["networkInterfaces = properties.virtualMachineProfile.networkProfile.networkInterfaceConfigurations", ...IDENTITY],
     NETWORKED,
   ),
   plain("disks", "managed-disk", "compute/disks", "managed disks"),
@@ -154,6 +168,7 @@ export const KINDS: readonly AzureKind[] = [
       "gatewayConfigurations = properties.gatewayIPConfigurations",
       "frontends = properties.frontendIPConfigurations",
       "backends = properties.backendAddressPools",
+      ...IDENTITY,
     ],
     WIRED,
   ),
@@ -228,16 +243,17 @@ export const KINDS: readonly AzureKind[] = [
       "Reads your web and function apps: their names, plans and subnets. Never their settings.",
       "Used to draw each app. Skip it and no apps appear in the diagram.",
     ],
-    ["subnet = properties.virtualNetworkSubnetId", "plan = properties.serverFarmId"],
+    ["subnet = properties.virtualNetworkSubnetId", "plan = properties.serverFarmId", ...IDENTITY],
     NETWORKED,
   ),
-  plain("kubernetes-clusters", "aks", "containerservice/managedclusters", "Kubernetes clusters", NETWORKED),
+  plain("kubernetes-clusters", "aks", "containerservice/managedclusters", "Kubernetes clusters", NETWORKED, IDENTITY),
   plain(
     "container-apps",
     "container-apps",
     "app/containerapps app/jobs app/managedenvironments",
     "container apps and their environments",
     NETWORKED,
+    IDENTITY,
   ),
   plain("container-registries", "container-registry", "containerregistry/registries", "container registries"),
   plain("storage-accounts", "storage-account", "storage/storageaccounts", "storage accounts"),
@@ -252,7 +268,7 @@ export const KINDS: readonly AzureKind[] = [
   plain("cosmos-db", "cosmos-db", "documentdb/databaseaccounts", "Cosmos DB accounts"),
   plain("redis", "redis", "cache/redis cache/redisenterprise", "Redis caches", NETWORKED),
   plain("key-vaults", "key-vault", "keyvault/vaults keyvault/managedhsms", "key vaults"),
-  plain("api-management", "api-management", "apimanagement/service", "API Management services", NETWORKED),
+  plain("api-management", "api-management", "apimanagement/service", "API Management services", NETWORKED, IDENTITY),
   plain("service-bus", "service-bus", "servicebus/namespaces", "Service Bus namespaces"),
   plain("event-hubs", "event-hubs", "eventhub/namespaces", "Event Hubs namespaces"),
   kind(
@@ -271,6 +287,6 @@ export const KINDS: readonly AzureKind[] = [
     "operationalinsights/workspaces insights/components monitor/accounts",
     "monitoring workspaces",
   ),
-  plain("logic-workflows", "logic-apps", "logic/workflows", "Logic Apps workflows"),
+  plain("logic-workflows", "logic-apps", "logic/workflows", "Logic Apps workflows", undefined, IDENTITY),
   plain("ai-services", "ai-foundry", "cognitiveservices/accounts", "AI services"),
 ];

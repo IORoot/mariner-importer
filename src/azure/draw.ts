@@ -59,7 +59,7 @@ const idsIn = (value: unknown): string[] => {
 };
 
 export const drawAzure = (
-  { subscriptions, groups, rows, unread }: Results,
+  { subscriptions, groups, assignments, roles, rows, unread }: Results,
   { all = false, allLinks = false }: DrawOptions = {},
 ): Infrastructure => {
   const nodes = new Map<string, ImportedNode>();
@@ -283,14 +283,26 @@ export const drawAzure = (
     return false;
   };
   /** The first reason two things are joined is the one drawn, so those that say most come first. */
-  const link = (from: string | undefined, to: string | undefined, operator?: LinkOperator, label?: string) => {
+  const link = (
+    from: string | undefined,
+    to: string | undefined,
+    operator?: LinkOperator,
+    label?: string,
+    isPermission = false,
+  ) => {
     if (!from || !to || from === to || isWithin(from, to) || isWithin(to, from)) return;
     const pair = [from, to].sort().join(" & ");
     if (links.has(pair)) return;
     const ends = [from, to];
     const isOf = (type: string) => ends.some((end) => things.get(end)?.armType === type);
     const detail =
-      isOf(NSG) && !showGroups ? "security group links" : isOf(PRIVATE_ZONE) && !showAll ? "private DNS links" : "";
+      isPermission && !showAll
+        ? "permission links"
+        : isOf(NSG) && !showGroups
+          ? "security group links"
+          : isOf(PRIVATE_ZONE) && !showAll
+            ? "private DNS links"
+            : "";
     if (detail) {
       hidden.set(pair, detail);
       return;
@@ -337,6 +349,42 @@ export const drawAzure = (
     const from = nodeOf(key);
     for (const id of found) link(from, nodeOf(id));
   }
+  /** The things that hold each identity, by its id. One shared by several is held by each. */
+  const holders = new Map<string, string[]>();
+  for (const [key, { row }] of things) {
+    if (!nodes.has(key)) continue;
+    for (const one of [row, ...Object.values(asRow(row.userAssigned)).map(asRow)]) {
+      const identity = keyOf(one.principalId);
+      if (identity) holders.set(identity, [...(holders.get(identity) ?? []), key]);
+    }
+  }
+  // By the GUID alone: an assignment may write a role's id under its scope, and the list of roles doesn't.
+  const guidOf = (id: unknown) => keyOf(id)?.split("/").at(-1) ?? "";
+  const roleNames = new Map(roles.map((role) => [guidOf(role.id), asText(role.roleName)]));
+  const permitted = new Map<string, { from: string; to: string; names: Set<string> }>();
+  for (const one of assignments) {
+    const scope = keyOf(one.scope);
+    if (!scope) continue;
+    if (!WHOLE_ID.test(scope)) {
+      count(leftOut, "roles over a whole resource group or subscription");
+      continue;
+    }
+    const held = holders.get(keyOf(one.principalId) ?? "");
+    if (!held) {
+      count(leftOut, "roles of identities that nothing drawn holds");
+      continue;
+    }
+    const to = nodeOf(scope);
+    if (!to) continue;
+    const name = clean(roleNames.get(guidOf(one.roleDefinitionId)) ?? "Unnamed role");
+    for (const from of held) {
+      const pair = `${from} ${to}`;
+      const found = permitted.get(pair) ?? { from, to, names: new Set<string>() };
+      permitted.set(pair, found);
+      found.names.add(name);
+    }
+  }
+  for (const { from, to, names } of permitted.values()) link(from, to, "-->", [...names].sort().join(", "), true);
   for (const [pair, detail] of hidden) if (!links.has(pair)) count(leftOut, detail);
   if (unreadIds.size) leftOut.set("ids of things that weren't read", unreadIds.size);
 

@@ -229,6 +229,8 @@ test("the commands' own plan is one the folder can be read by", async () => {
     "virtual-networks.json",
     "network-interfaces.json",
     "virtual-machines.json",
+    "role-assignments.json",
+    "role-names.json",
   ]);
 });
 
@@ -461,4 +463,66 @@ test("every summary ends with what the commands can't show", async () => {
   expect(await run(["azure", FIXTURE, "-o", join(at, "live.mariner")])).toBe(0);
   const summary = said[0]!;
   expect(summary).toMatch(/What the commands can't show[^]*Kubernetes[^]*passes along a link$/);
+});
+
+const APP = "aaaaaaaa-1111-0000-0000-000000000001";
+const SHARED = "aaaaaaaa-1111-0000-0000-000000000002";
+/** A role's id, as an assignment or the list of roles writes it. */
+const roleId = (guid: string, scope = `/subscriptions/${SUB}`) =>
+  `${scope}/providers/Microsoft.Authorization/RoleDefinitions/${guid}`;
+const assignment = (principalId: string, role: string, scope: string) => ({
+  id: `${scope}/providers/Microsoft.Authorization/roleAssignments/${principalId}-${role}`,
+  principalId,
+  roleDefinitionId: roleId(role),
+  scope,
+});
+const permitted = () => ({
+  "web-apps": [
+    row("Web/sites", "app", {
+      principalId: APP,
+      userAssigned: { [id("ManagedIdentity/userAssignedIdentities", "shared")]: { principalId: SHARED } },
+    }),
+  ],
+  "virtual-machines": [
+    row("Compute/virtualMachines", "vm", {
+      userAssigned: { [id("ManagedIdentity/userAssignedIdentities", "shared")]: { principalId: SHARED } },
+    }),
+  ],
+  "storage-accounts": [row("Storage/storageAccounts", "store")],
+  "key-vaults": [row("KeyVault/vaults", "vault")],
+  "role-assignments": [
+    assignment(APP.toUpperCase(), "r1", `${id("Storage/storageAccounts", "store")}/blobServices/default`),
+    assignment(APP, "r2", id("Storage/storageAccounts", "store")),
+    assignment(SHARED, "r3", id("KeyVault/vaults", "vault")),
+    assignment(APP, "r1", `/subscriptions/${SUB}/resourceGroups/rg`),
+    assignment(APP, "r1", `/subscriptions/${SUB}`),
+    assignment("aaaaaaaa-1111-0000-0000-000000000009", "r1", id("KeyVault/vaults", "vault")),
+  ],
+  "role-names": [
+    { id: roleId("r1", ""), roleName: "Blob Reader" },
+    { id: roleId("R2", ""), roleName: "Queue Sender" },
+    { id: roleId("r3", ""), roleName: "Secrets User" },
+  ],
+});
+
+test("what an identity may use, its own or a shared one, is an arrow labelled with the role, if asked for", async () => {
+  await results(permitted());
+  const hidden = await importAzure(at);
+  expect(await joins(hidden.source)).toEqual([]);
+  expect(hidden.notes.leftOut.get("permission links")).toBe(3);
+  expect(hidden.notes.leftOut.get("roles over a whole resource group or subscription")).toBe(2);
+  expect(hidden.notes.leftOut.get("roles of identities that nothing drawn holds")).toBe(1);
+  expect(await joins((await importAzure(at, { allLinks: true })).source)).toEqual([
+    'app --> store : "Blob Reader, Queue Sender"',
+    "app --> vault : Secrets User",
+    "vm --> vault : Secrets User",
+  ]);
+});
+
+test("role names cut short don't stop the import", async () => {
+  const files = permitted();
+  await results({ ...files, "role-names": JSON.stringify({ data: [], skip_token: "more" }) });
+  const { source, notes } = await importAzure(at, { allLinks: true });
+  expect(await joins(source)).toContain("app --> vault : Unnamed role");
+  expect(notes.warnings.join()).toContain("role-names.json doesn't hold every result");
 });

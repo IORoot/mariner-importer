@@ -46,7 +46,10 @@ export const readingOf = (results: Results): Reading => {
   const { subscriptions, groups, rows, finished, isWhole } = results;
   // Everything there is in the results, whether or not this import draws it.
   const everything = { all: true, allLinks: true };
-  const full = drawAzure({ ...results, rows: rows.map(({ row }) => ({ row, isNeededOnly: false, isNamed: false })) }, everything);
+  const full = drawAzure(
+    { ...results, rows: rows.map(({ row }) => ({ row, isNeededOnly: false, isNamed: false })) },
+    everything,
+  );
   const ids = [...groups, ...rows.map(({ row }) => row)].flatMap((one) => asText(one.id)?.toLowerCase() ?? []);
   const there = new Set([...full.nodes.map((node) => node.key), ...ids]);
   // A login that can't see a subscription gets nothing back from it, and isn't told.

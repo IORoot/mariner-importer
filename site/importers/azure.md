@@ -76,9 +76,21 @@ Two things joined for several reasons have one link. Nothing is linked to the pl
 
 An id of something that wasn't read, because you didn't choose it or skipped its command, isn't drawn. The summary counts them under *Not drawn*.
 
+## Who may use what {#roles}
+
+Two of the commands read role assignments, and the names of the roles. With [`--all-links`](/reference/command#all-links), an app or virtual machine gets an arrow to each thing its identity has a role on, labelled with the role. Its own identity and a shared one both count.
+
+**They show what is allowed, not what is used.** A role nothing has used in years looks like any other, and an app that connects with a key or connection string has no arrow.
+
+- Only the assignments of apps and services are asked for, never those of people or groups.
+- A role over a whole resource group or subscription isn't drawn, as it would join everything in it. These are counted.
+- A role of an identity that nothing drawn holds, such as a deployment pipeline's, is counted too.
+- AKS pulls images with its kubelet identity, which isn't matched.
+- Results from commands written before these two were added still import. Write the commands again to get the roles.
+
 ## Hidden links {#all-links}
 
-Network security group and private DNS links are [hidden and counted](/learn/what-is-drawn#hidden-links). [`--all-links`](/reference/command#all-links) draws them. So does choosing `nsg` by name, with `--types` on [`--commands`](/reference/command#types), for those of security groups.
+Permission links, those of [roles](#roles), network security group links and private DNS links are [hidden and counted](/learn/what-is-drawn#hidden-links). [`--all-links`](/reference/command#all-links) draws them. So does choosing `nsg` by name, with `--types` on [`--commands`](/reference/command#types), for those of security groups.
 
 ## What the commands can't show {#cant-show}
 
@@ -90,7 +102,7 @@ A missing link doesn't mean that two things aren't connected. Every summary ends
 - What runs inside a Kubernetes cluster. The [Kubernetes importer](/importers/kubernetes) draws that from its manifests.
 - Whether anything really passes along a link.
 
-An Application Gateway or load balancer back end given as an address or host name, not an id, isn't joined either. Role assignments aren't read yet.
+An Application Gateway or load balancer back end given as an address or host name, not an id, isn't joined either.
 
 ## `--all` {#all}
 
@@ -100,7 +112,7 @@ Draws the fittings too, and all links.
 
 A file that is missing, empty or not JSON is named in the summary, and the rest is drawn. Run its command again, then import.
 
-Azure gives at most 1,000 things at a time. If a file says there are more, the import stops: fetching the rest isn't built yet.
+Azure gives at most 1,000 things at a time. If a file says there are more, the import stops: fetching the rest isn't built yet. The names of the roles are the exception: the import goes on, and a role whose name is missing is labelled `Unnamed role`. Delete `role-assignments.json` to import without the roles.
 
 ## Limits {#limits}
 

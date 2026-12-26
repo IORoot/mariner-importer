@@ -44,7 +44,7 @@ The importer leaves out these kinds:
 
 | Kind | Import type | What it is |
 |---|---|---|
-| permission links | `terraform` | a role assignment or access policy |
+| permission links | `terraform`, `azure` | a role assignment or access policy |
 | security group links | `terraform`, `azure` | a network security group and what it guards |
 | private DNS links | `terraform`, `azure` | a private DNS zone, and the networks and services that use it |
 | telemetry links | `compose`, `kubernetes` | a setting that says where to send traces, metrics or errors |
