@@ -15,7 +15,8 @@
           "resourceGroup": "rg-spoke"
         }
       ],
-      "networkInterfaces": null
+      "networkInterfaces": null,
+      "rules": []
     },
     {
       "id": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourceGroups/rg-spoke/providers/Microsoft.Network/networkSecurityGroups/nsg-shared",
@@ -35,7 +36,8 @@
           "resourceGroup": "rg-spoke"
         }
       ],
-      "networkInterfaces": null
+      "networkInterfaces": null,
+      "rules": []
     },
     {
       "id": "/subscriptions/bbbbbbbb-0000-0000-0000-000000000002/resourceGroups/rg-spoke/providers/Microsoft.Network/networkSecurityGroups/nsg-unused",
@@ -46,7 +48,8 @@
       "resourceGroup": "rg-spoke",
       "subscriptionId": "bbbbbbbb-0000-0000-0000-000000000002",
       "subnets": null,
-      "networkInterfaces": null
+      "networkInterfaces": null,
+      "rules": []
     }
   ],
   "skip_token": null,

@@ -12,8 +12,8 @@ const typeOf = (key: string): string | undefined => {
   if (at < 0) return undefined;
   const [provider, ...rest] = key.slice(at + "/providers/".length).split("/");
   const type = [provider, ...rest.filter((_, at) => at % 2 === 0)].join("/");
-  // A subnet comes with its network.
-  return type.replace(/^(microsoft\.network\/virtualnetworks)\/subnets$/, "$1");
+  // A subnet comes with its network, and a rule with its group.
+  return type.replace(/^(microsoft\.network\/(virtualnetworks|networksecuritygroups))\/(subnets|securityrules)$/, "$1");
 };
 
 /** One of `plan.json`'s lists in lower case; `null` if it is something else, so can't be relied on. */
@@ -60,9 +60,13 @@ export const readingOf = (results: Results): Reading => {
     ].flatMap((key) => key?.toLowerCase() ?? []),
   );
 
+  /** Groups whose results don't say what their rules are, so none of those has gone. */
+  const ruleless = new Set(rows.flatMap(({ row }) => ("rules" in row ? [] : (asText(row.id)?.toLowerCase() ?? []))));
+
   return {
     fate: (key) => {
       if (there.has(key)) return "there";
+      if (ruleless.has(key.split("/securityrules/")[0]!) && key.includes("/securityrules/")) return "unread";
       const [, sub, group] = PLACE.exec(key) ?? [];
       const type = typeOf(key);
       const isAsked = sub !== undefined && seen.has(sub) && finished.some((asked) => asks(asked, type, group));

@@ -66,6 +66,23 @@ const clean = (text: string) => text.replace(/[\p{Cc}\u2028\u2029]+/gu, " ");
 const keyOf = (id: unknown): string | undefined => asText(id)?.toLowerCase();
 const idOf = (reference: unknown) => keyOf(asRow(reference).id);
 const properties = (row: unknown) => asRow(asRow(row).properties);
+
+/** A group's rules, highest priority first, each said without its addresses. Built-in ones aren't asked for. */
+const rulesOf = (group: Row) =>
+  asRows(group.rules)
+    .flatMap((one) => {
+      const name = asText(one.name);
+      if (!name) return [];
+      const { access, direction, priority, destinationPortRange, destinationPortRanges } = properties(one);
+      const several = Array.isArray(destinationPortRanges) ? destinationPortRanges : [];
+      const ports = [destinationPortRange, ...several].flatMap((port) => asText(port) ?? []).join(", ");
+      const way = direction === "Inbound" ? "in" : direction === "Outbound" ? "out" : "";
+      const said = [asText(access), ports === "*" ? "any port" : ports, way].filter(Boolean).join(" ");
+      const order = typeof priority === "number" ? priority : Number.MAX_SAFE_INTEGER;
+      const number = typeof priority === "number" ? `${priority} ` : "";
+      return [{ name, order, label: `${clean(said)}\n${number}${clean(name)}` }];
+    })
+    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
 const primaryFirst = (rows: Row[]) =>
   [...rows].sort((a, b) => Number(properties(b).primary === true) - Number(properties(a).primary === true));
 const subnetIn = (configurations: unknown) =>
@@ -294,6 +311,7 @@ export const drawAzure = (
   }
   for (const [disk, machines] of disks) if (machines.size === 1) belongsTo(disk, [...machines][0], MACHINE);
 
+  let hasNoRules = false;
   const kinds = new Map<string, Kind>();
   /** The Nodes each Part is drawn beside. */
   const parts = new Map<string, string[]>();
@@ -329,6 +347,17 @@ export const drawAzure = (
       ...(kind.icon && { icon: kind.icon }),
     });
     if (kind.product) count(plainly, armType);
+    if (armType !== NSG) continue;
+    // Results from before rules were asked for don't have the column at all.
+    if (!("rules" in row)) hasNoRules = true;
+    for (const rule of rulesOf(row))
+      add({
+        key: `${key}/securityrules/${rule.name.toLowerCase()}`,
+        type: "rectangle",
+        label: rule.label,
+        idHint: `rule-${nameOf(row)}-${rule.name}`,
+        parent: key,
+      });
   }
 
   const unreadIds = new Set<string>();
@@ -434,7 +463,8 @@ export const drawAzure = (
   // Then any other id of something drawn. A network's subnets list what is in them, which is placing, not joining.
   for (const [key, { row, armType }] of things) {
     if (armType === NETWORK || armType === CONNECTION) continue;
-    const { id: _own, ids, ...held } = row;
+    // What a rule names gives no join.
+    const { id: _own, ids, rules: _rules, ...held } = row;
     // A subnet among the ids found inside is one that is let in, by a firewall rule: no join.
     const found = [...idsIn(held), ...idsIn(ids).filter((id) => !id.includes("/subnets/"))];
     for (const id of found) join(key, id);
@@ -489,10 +519,17 @@ export const drawAzure = (
     links: [...links.values()],
     moved: [],
     notes: {
-      warnings: unread.map(([file, why, isDrawn]) => {
-        const so = isDrawn ? ". What it holds is drawn, and nothing is removed because of it" : ", so it wasn't read";
-        return `${file} ${why}${so}. Run its command again.`;
-      }),
+      warnings: [
+        ...unread.map(([file, why, isDrawn]) => {
+          const so = isDrawn ? ". What it holds is drawn, and nothing is removed because of it" : ", so it wasn't read";
+          return `${file} ${why}${so}. Run its command again.`;
+        }),
+        ...(hasNoRules
+          ? [
+              "network-security-groups.json holds no rules, as its command didn't ask for them then. Write the commands again with --commands and --force, and run them.",
+            ]
+          : []),
+      ],
       leftOut,
       plain: plainly,
       footnote: CANT_SHOW,

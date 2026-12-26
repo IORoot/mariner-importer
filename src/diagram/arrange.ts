@@ -1,6 +1,7 @@
 /**
- * Places everything in a new diagram with `at`. In each Platform, the Platforms and VMs on it are stacked, each Part
- * stands in its owner's row to the right of them, and everything else is in rows below, one for each type.
+ * Places everything in a new diagram with `at`. In each Platform, security groups are stacked on the left, then the
+ * Platforms and VMs, each Part stands in its owner's row to the right of them, and everything else is in rows below,
+ * one for each type. A security group's rules are a list on it.
  */
 import { parse } from "mariner-js";
 import type { ImportedNode } from "../infrastructure.ts";
@@ -14,6 +15,8 @@ const MARGIN = 4;
 const GAP = 14;
 /** Between a network and the Parts of what stands in it. */
 const ASIDE = 20;
+/** Between the rules in a list: any nearer and Mariner hides some of their labels, which are two lines. */
+const LISTED = 6;
 
 /** Everything on these is stacked. */
 const NETWORK = /^azure-(vnet|subnet)$/;
@@ -76,11 +79,34 @@ export const arrange = async (written: WrittenDiagram, nodes: readonly ImportedN
     return { x, y, ...sizeOf(node) };
   };
 
+  const resize = (platform: ImportedNode, placed: readonly Rect[]): void => {
+    if (placed.length)
+      sizes.set(written.record.nodes[platform.key]!.id, {
+        width: Math.max(...placed.map((one) => one.x + one.width)) + MARGIN,
+        depth: Math.max(...placed.map((one) => one.y + one.depth)) + MARGIN,
+      });
+  };
+  /** A security group, or anything else that holds rules without being part of where things are. */
+  const isGuard = (node: ImportedNode) =>
+    !PLATFORM.test(node.type) && (node.type === "azure-nsg" || children.has(node.key));
+
   const layOut = (platform: ImportedNode): void => {
+    // Its rules, in one list in the order they come.
+    if (isGuard(platform)) {
+      let y = PAD;
+      const list = (children.get(platform.key) ?? []).map((node) => {
+        const rect = put(node, PAD, y);
+        y += rect.depth + LISTED;
+        return rect;
+      });
+      resize(platform, list);
+      return;
+    }
     const all = children.get(platform.key) ?? [];
     const isNetwork = NETWORK.test(platform.type);
     const parts = isNetwork ? [] : all.filter((node) => node.partOf !== undefined);
-    const others = all.filter((node) => !parts.includes(node));
+    const guards = isNetwork ? [] : all.filter(isGuard);
+    const others = all.filter((node) => !parts.includes(node) && !guards.includes(node));
     const isStacked = (node: ImportedNode) => isNetwork || PLATFORM.test(node.type) || node.type === "azure-vm";
     const stacked = others
       .filter(isStacked)
@@ -97,12 +123,20 @@ export const arrange = async (written: WrittenDiagram, nodes: readonly ImportedN
 
     const placed: Rect[] = [];
     let y = PAD;
-    for (const node of stacked.filter((one) => !isAside(one))) {
-      spots.set(node.key, { x: PAD, y });
-      if (PLATFORM.test(node.type)) layOut(node);
-      placed.push(put(node, PAD, y));
-      y += sizeOf(node).depth + GAP;
-    }
+    let x = PAD;
+    const stack = (nodes: readonly ImportedNode[]) => {
+      y = PAD;
+      for (const node of nodes) {
+        spots.set(node.key, { x, y });
+        if (PLATFORM.test(node.type) || isGuard(node)) layOut(node);
+        placed.push(put(node, x, y));
+        y += sizeOf(node).depth + GAP;
+      }
+    };
+    // Guards to the left of the networks.
+    stack(guards);
+    if (guards.length) x = Math.max(...placed.map((one) => one.x + one.width)) + GAP;
+    stack(stacked.filter((one) => !isAside(one)));
 
     // Each Part level with its owner, where that has been placed. The rest go in the rows with theirs.
     const beside = placed.length ? Math.max(...placed.map((one) => one.x + one.width)) + ASIDE : PAD;
@@ -145,11 +179,7 @@ export const arrange = async (written: WrittenDiagram, nodes: readonly ImportedN
       placed.push(put(node, clear(placed, { x: PAD, y, ...sizeOf(node) }), y));
     }
 
-    if (placed.length)
-      sizes.set(written.record.nodes[platform.key]!.id, {
-        width: Math.max(...placed.map((one) => one.x + one.width)) + MARGIN,
-        depth: Math.max(...placed.map((one) => one.y + one.depth)) + MARGIN,
-      });
+    resize(platform, placed);
   };
 
   // Subscriptions stand side by side.

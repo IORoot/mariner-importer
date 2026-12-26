@@ -55,7 +55,7 @@ mariner-import azure ./azure -o live.mariner
 ```
 
 ::: warning Keep these out of a repository
-The result files hold names, ids and network details of your infrastructure. Don't commit the folder. The [import record](/learn/keeping-up-to-date#import-record) beside the diagram holds resource ids, which include **subscription ids**, so think before you commit that too, above all to a public repository.
+The result files hold names, ids and network details of your infrastructure, with your open ports and allowed addresses. The diagram shows the open ports too, in its [rules](#rules). Don't commit the folder, and think who sees the diagram. The [import record](/learn/keeping-up-to-date#import-record) beside the diagram holds resource ids, which include **subscription ids**, so think before you commit that too, above all to a public repository.
 :::
 
 ## An example {#example}
@@ -212,10 +212,21 @@ A new diagram is arranged by the importer:
 - In a network, subnets and what stands in them are stacked, virtual machines first.
 - Each virtual machine has a row: the machine, then, outside the network, its network interface, public IP, disks and extensions. The parts of other things are level with them too.
 - A part in another resource group from its owner stays in its own group, as near as it can be.
+- In a resource group, security groups are stacked on the left of the networks.
 - Everything else stands in rows below, one row for each type, the types in the order of the alphabet.
 - Subscriptions stand side by side.
 
 The arrangement is made once. Anything that [an update](#again) adds is placed by Mariner.
+
+## Security group rules {#rules}
+
+Each network security group is a platform holding one rectangle for each of its rules, in a single list, highest priority first. A rule is labelled with allow or deny, its ports and direction, and on a second line its priority and name, such as `Allow 443 in`, `100 allow-https`. Addresses are left out, and so are the default rules that Azure adds to every group. A group that guards nothing is drawn with its rules too.
+
+::: warning
+The diagram shows which ports are open.
+:::
+
+Results made before rules were asked for draw none, and the summary says so. Write the commands again with `--commands` and [`--force`](/reference/command#force), and run them. Until then, an update keeps the rules already drawn.
 
 ## Links {#links}
 

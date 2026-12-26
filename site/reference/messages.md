@@ -106,6 +106,9 @@ Said with [`--partial`](/reference/command#partial), of a file whose skip token 
 ***virtual-machines.json* doesn't hold every result. What it holds is drawn, and nothing is removed because of it. Run its command again.**\
 Azure cut the result short without saying how to get the rest.
 
+**network-security-groups.json holds no rules, as its command didn't ask for them then. Write the commands again with --commands and --force, and run them.**\
+The commands were written before [rules](/importers/azure#rules) were asked for. The groups are drawn without them.
+
 **plan.json doesn't say what was asked for, so an update removes nothing.**\
 The file that [`--commands`](/reference/command#commands) wrote beside the script is missing or damaged. Put it back, or write the commands again.
 

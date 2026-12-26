@@ -128,10 +128,14 @@ export const KINDS: readonly AzureKind[] = [
     "nsg",
     "network/networksecuritygroups",
     [
-      "Reads your network security groups: their names, and the subnets and interfaces they guard.",
-      "Used to draw each one by what it guards. Skip it and none appear. Its rules are not read.",
+      "Reads your network security groups: what they guard, and their rules, with ports and addresses.",
+      "Used to draw each one with its rules, which shows open ports. Skip it and none appear.",
     ],
-    ["subnets = properties.subnets", "networkInterfaces = properties.networkInterfaces"],
+    [
+      "subnets = properties.subnets",
+      "networkInterfaces = properties.networkInterfaces",
+      "rules = properties.securityRules",
+    ],
     WIRED,
   ),
   kind(

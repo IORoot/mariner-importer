@@ -79,7 +79,7 @@ Run the same command again after the code changes. The code decides what exists;
 
 - `commands.sh` only reads, with `az account list` and `az graph query`. Use an account with only the Reader role. It needs `az extension add --name resource-graph`, which installs on your computer only.
 - The commands can be run on another machine, or in Azure Cloud Shell on Windows: copy `commands.sh` and `plan.json` there, and the results back.
-- Keep the results out of a repository. The import record holds resource ids, which include subscription ids.
+- Keep the results out of a repository. They and the diagram show open ports, from your security group rules, and the results hold allowed addresses. The import record holds resource ids, which include subscription ids.
 - App settings and connection strings are never asked for, as they hold passwords, so what they connect isn't drawn.
 
 The [Azure page](https://ioroot.github.io/mariner-importer/importers/azure) says more.

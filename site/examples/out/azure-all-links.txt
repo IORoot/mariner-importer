@@ -1,4 +1,4 @@
-15 nodes and 4 links.
+17 nodes and 4 links.
 Not drawn:
   ids of things that weren't read ×1
 What the commands can't show, so a missing link doesn't mean there is no connection:
