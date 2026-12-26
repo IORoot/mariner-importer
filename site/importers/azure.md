@@ -234,6 +234,16 @@ Results made before rules were asked for draw none, and the summary says so. Wri
 
 Each security group has a grey line of its own, with a fork to every virtual machine it guards, whether it is attached to the machine's network interface or to its subnet. A group on a subnet with no virtual machine in it is joined to the subnet instead. As for the parts, the line is made of one link to each, and only a new diagram routes them.
 
+## Web application firewall rules {#waf}
+
+Each web application firewall policy of an Application Gateway is a platform joined to its gateway, or to each of them, with one link. It holds a rectangle for each custom rule, lowest priority number first, labelled such as `Block`, `20 block-bots`, and marked `(disabled)` if it is turned off. Its managed rule sets follow, such as `Managed rules`, `OWASP 3.2`. What a rule matches is left out of the diagram. [`--types waf`](/reference/command#types) asks only for these.
+
+::: warning
+The result file holds what each custom rule matches, which may be addresses, or a header value that you keep secret.
+:::
+
+A folder from before policies were asked for draws no rules for them, and the summary says so. Write the commands again with `--commands` and [`--force`](/reference/command#force), and run them.
+
 ## Links {#links}
 
 Things are joined by the ids that they hold in Azure. The ids of a part, or of a part of something such as a database on a server, count for what it belongs to, so a load balancer that lists a network interface is joined to that virtual machine.
@@ -243,6 +253,7 @@ Things are joined by the ids that they hold in Azure. The ids of a part, or of a
 | peered virtual networks | `<-->`, labelled `Peering` |
 | a gateway connection | `<-->` between the two ends, labelled with its kind, such as `IPsec` |
 | a load balancer or Application Gateway and its back ends | `-->` |
+| an Application Gateway and the Key Vault that holds its certificates | a purple `-->`, labelled `Certificates`. Only the vault's name is asked for, never a certificate |
 | a private endpoint and the service it reaches | `-->` |
 | an Event Grid system topic and what raises its events | `-->` from the source, labelled `Events` |
 | a virtual machine and its disks | `-->` |

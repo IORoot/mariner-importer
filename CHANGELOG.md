@@ -16,7 +16,9 @@ Built with Mariner.js 0.5.4.
 - Arranges a new Azure diagram to be read across: each virtual machine in a row with its network interface, public IP, disks and extensions, other parts beside what they belong to, and a row for each type of everything else.
 - Lists each Azure network security group's rules on it, with allow or deny, ports, direction, priority and name. The diagram then shows open ports; write the commands again to get the rules.
 - Draws a grey line from each Azure network security group to the virtual machines it guards, without `--all-links`, and stands the group on the left of the networks.
+- Draws each Azure web application firewall policy with its custom rules and managed rule sets, joined to its Application Gateway, and takes `waf` in `--types`.
 - Draws the links from a virtual machine to its parts in a new Azure diagram as one blue line below its row, with a fork to each.
+- Joins an Azure Application Gateway to the Key Vault that holds its certificates, with a purple arrow. Only the vault's name is asked for; write the commands again to get it.
 - Groups an Azure diagram by resource group instead of by network, with `--group-by resource-group`, and moves what is there when you change it.
 
 ### Bug fixes

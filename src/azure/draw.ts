@@ -25,6 +25,7 @@ export interface DrawOptions {
 const ARM_TYPE = /^[a-z0-9.-]+(\/[a-z0-9_.-]+)+$/;
 const NETWORK = "microsoft.network/virtualnetworks";
 const NSG = "microsoft.network/networksecuritygroups";
+const WAF_POLICY = "microsoft.network/applicationgatewaywebapplicationfirewallpolicies";
 const ROUTE_TABLE = "microsoft.network/routetables";
 const NAT_GATEWAY = "microsoft.network/natgateways";
 const INTERFACE = "microsoft.network/networkinterfaces";
@@ -38,6 +39,8 @@ const EXTENSION = "microsoft.compute/virtualmachines/extensions";
 const DISK = "microsoft.compute/disks";
 const AVAILABILITY_SET = "microsoft.compute/availabilitysets";
 const PLAN = "microsoft.web/serverfarms";
+const APP_GATEWAY = "microsoft.network/applicationgateways";
+const VAULT = "microsoft.keyvault/vaults";
 /** What can be a Part, in the order they stand beside what they belong to. */
 const PART_ORDER = [INTERFACE, PUBLIC_IP, DISK, EXTENSION, AVAILABILITY_SET, PLAN];
 /** What a public IP can belong to. Others, such as a DNS record or a traffic manager, only point at it. */
@@ -84,6 +87,27 @@ const rulesOf = (group: Row) =>
       return [{ name, order, label: `${clean(said)}\n${number}${clean(name)}` }];
     })
     .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+/** A firewall policy's own rules, lowest number first as Azure runs them, then its managed rule sets. */
+const policyRulesOf = (policy: Row) => [
+  ...asRows(policy.customRules)
+    .flatMap((one) => {
+      const name = asText(one.name);
+      if (!name) return [];
+      const said = [asText(one.action), one.state === "Disabled" && "(disabled)"].filter(Boolean).join(" ");
+      const order = typeof one.priority === "number" ? one.priority : Number.MAX_SAFE_INTEGER;
+      const number = typeof one.priority === "number" ? `${one.priority} ` : "";
+      const label = `${clean(said)}\n${number}${clean(name)}`;
+      return [{ part: `customrules/${name}`, name, order, label }];
+    })
+    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)),
+  ...asRows(policy.managedRuleSets).flatMap((one) => {
+    const type = asText(one.ruleSetType);
+    if (!type) return [];
+    const name = [type, asText(one.ruleSetVersion)].filter(Boolean).join(" ");
+    // By type alone, so that a new version is the same rule set.
+    return [{ part: `managedrulesets/${type}`, name, label: `Managed rules\n${clean(name)}` }];
+  }),
+];
 const primaryFirst = (rows: Row[]) =>
   [...rows].sort((a, b) => Number(properties(b).primary === true) - Number(properties(a).primary === true));
 const subnetIn = (configurations: unknown) =>
@@ -316,6 +340,8 @@ export const drawAzure = (
   for (const [disk, machines] of disks) if (machines.size === 1) belongsTo(disk, [...machines][0], MACHINE);
 
   let hasNoRules = false;
+  let hasNoPolicyRules = false;
+  let hasNoVaults = false;
   const kinds = new Map<string, Kind>();
   /** The Nodes each Part is drawn beside. */
   const parts = new Map<string, string[]>();
@@ -351,12 +377,17 @@ export const drawAzure = (
       ...(kind.icon && { icon: kind.icon }),
     });
     if (kind.product) count(plainly, armType);
-    if (armType !== NSG) continue;
+    if (armType !== NSG && armType !== WAF_POLICY) continue;
     // Results from before rules were asked for don't have the column at all.
-    if (!("rules" in row)) hasNoRules = true;
-    for (const rule of rulesOf(row))
+    if (armType === NSG && !("rules" in row)) hasNoRules = true;
+    if (armType === WAF_POLICY && !("customRules" in row)) hasNoPolicyRules = true;
+    const rules =
+      armType === NSG
+        ? rulesOf(row).map((rule) => ({ ...rule, part: `securityrules/${rule.name}` }))
+        : policyRulesOf(row);
+    for (const rule of rules)
       add({
-        key: `${key}/securityrules/${rule.name.toLowerCase()}`,
+        key: `${key}/${rule.part.toLowerCase()}`,
         type: "rectangle",
         label: rule.label,
         idHint: `rule-${nameOf(row)}-${rule.name}`,
@@ -449,6 +480,22 @@ export const drawAzure = (
     for (const a of starts!) for (const b of ends!) link(a, b, operator, label);
   };
 
+  // Before the other joins, as the gateway's identity may have a role on the same vault.
+  const vaults = new Map(
+    [...things].flatMap(([key, { row, armType }]) => (armType === VAULT ? [[nameOf(row).toLowerCase(), key]] : [])),
+  );
+  for (const [key, { row, armType }] of things) {
+    if (armType !== APP_GATEWAY) continue;
+    // Results from before vault names were asked for don't have the column at all.
+    if (!("vaults" in row)) hasNoVaults = true;
+    for (const name of Array.isArray(row.vaults) ? row.vaults : []) {
+      const said = asText(name)?.toLowerCase();
+      if (!said) continue;
+      const vault = vaults.get(said);
+      if (!vault) unreadIds.add(`vault ${said}`);
+      else for (const to of nodesOf(vault)) link(key, to, "-->", "Certificates", false, false, "certificate");
+    }
+  }
   for (const [from, to] of placed) link(from, to, "---", undefined, false, true);
   for (const [part, of] of parts) for (const owner of of) link(owner, part, undefined, undefined, false, false, "part");
   // A group on a subnet guards each machine in it, and is joined to the subnet only if it has none.
@@ -482,7 +529,7 @@ export const drawAzure = (
   for (const [key, { row, armType }] of things) {
     if (armType === NETWORK || armType === CONNECTION) continue;
     // What a rule names gives no join.
-    const { id: _own, ids, rules: _rules, ...held } = row;
+    const { id: _own, ids, rules: _rules, customRules: _custom, managedRuleSets: _managed, ...held } = row;
     // A subnet among the ids found inside is one that is let in, by a firewall rule: no join.
     const found = [...idsIn(held), ...idsIn(ids).filter((id) => !id.includes("/subnets/"))];
     // An update is told of the subnet too, so that a Link to it stays when a machine arrives.
@@ -546,6 +593,16 @@ export const drawAzure = (
         ...(hasNoRules
           ? [
               "network-security-groups.json holds no rules, as its command didn't ask for them then. Write the commands again with --commands and --force, and run them.",
+            ]
+          : []),
+        ...(hasNoPolicyRules
+          ? [
+              "The results hold no rules for your web application firewall policies, as they weren't asked for then. Write the commands again with --commands and --force, and run them.",
+            ]
+          : []),
+        ...(hasNoVaults
+          ? [
+              "application-gateways.json holds no vault names, as its command didn't ask for them then. Write the commands again with --commands and --force, and run them.",
             ]
           : []),
       ],

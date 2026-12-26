@@ -28,7 +28,7 @@ export type LinkOperator = "-->" | "---" | "<-->";
  * What a Link says, where that changes how it looks and runs. `part` joins a Node to what is `partOf` it, either way
  * round. `guards` joins what guards to what it guards.
  */
-export type LinkMeaning = "part" | "guards";
+export type LinkMeaning = "part" | "guards" | "certificate";
 
 export interface ImportedLink {
   readonly key: string;

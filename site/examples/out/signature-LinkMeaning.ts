@@ -1,1 +1,1 @@
-type LinkMeaning = "part" | "guards";
+type LinkMeaning = "part" | "guards" | "certificate";
