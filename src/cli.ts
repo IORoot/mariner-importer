@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 /** The `mariner-import` command. */
 import { existsSync, realpathSync } from "node:fs";
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { RESULT_FILES, SCRIPT_MARK } from "./azure/commands.ts";
 import {
+  azureCommands,
   type Diagram,
   type Imported,
   importCompose,
@@ -17,6 +20,7 @@ import {
 } from "./index.ts";
 
 const HELP = `Usage: mariner-import <terraform|compose|kubernetes> <folder> [options]
+       mariner-import azure --commands <folder> [options]
 
 Reads a folder of infrastructure code and writes a Mariner diagram of it. Run it again to update the
 diagram: your own changes to it are kept. It never deploys anything, uses credentials or goes online.
@@ -40,7 +44,13 @@ Docker Compose
 Kubernetes manifests, Helm charts and Kustomize overlays
       --values <file>       Helm values; repeatable
       --set <name=value>    One Helm value; repeatable
-      --namespace <name>    Where whatever names no namespace goes`;
+      --namespace <name>    Where whatever names no namespace goes
+
+Azure commands, for you to run: the importer never runs az. Each command only reads.
+      --commands <folder>       Write commands.sh there, and run nothing
+      --types <a,b>             Only these types, such as vm,nsg
+      --resource-group <name>   Only this resource group; repeatable
+      --subscription <id>       Only this subscription; repeatable`;
 
 /** The options that only some import types have. */
 const ONLY = {
@@ -51,7 +61,11 @@ const ONLY = {
   values: "kubernetes",
   set: "kubernetes",
   namespace: "kubernetes",
-} as const satisfies Record<string, ImportType>;
+  commands: "azure",
+  types: "azure",
+  "resource-group": "azure",
+  subscription: "azure",
+} as const satisfies Record<string, ImportType | "azure">;
 
 const list = (title: string, items: readonly string[], most = 12): string[] =>
   items.length
@@ -88,6 +102,25 @@ const save = async (path: string, text: string) => {
   await rename(`${path}.tmp`, path);
 };
 
+/** Writes the script and its plan, unless that would mix them with results that are there already. */
+const writeCommands = async (folder: string, commands: ReturnType<typeof azureCommands>, force: boolean) => {
+  const script = join(folder, "commands.sh");
+  const there = existsSync(folder) ? await readdir(folder) : [];
+  if (!force) {
+    const results = there.filter((name) => RESULT_FILES.includes(name));
+    const isTheirs = there.includes("commands.sh") && !(await readFile(script, "utf8")).includes(SCRIPT_MARK);
+    if (results.length || isTheirs)
+      throw new ImportError(
+        `${folder} already holds ${(results.length ? results : ["commands.sh"]).join(", ")}. Give another folder, or --force to replace them.`,
+      );
+  }
+  await mkdir(folder, { recursive: true });
+  // Old results mustn't be taken for new ones, if a command is skipped.
+  for (const file of commands.files) await rm(join(folder, file), { force: true });
+  await save(join(folder, "plan.json"), commands.plan);
+  await save(script, commands.script);
+};
+
 export const run = async (args: readonly string[]): Promise<number> => {
   const { values, positionals } = parseArgs({
     args: [...args],
@@ -102,6 +135,10 @@ export const run = async (args: readonly string[]): Promise<number> => {
       values: { type: "string", multiple: true },
       set: { type: "string", multiple: true },
       namespace: { type: "string" },
+      commands: { type: "string" },
+      types: { type: "string", multiple: true },
+      "resource-group": { type: "string", multiple: true },
+      subscription: { type: "string", multiple: true },
       all: { type: "boolean" },
       "all-links": { type: "boolean" },
       "dry-run": { type: "boolean" },
@@ -114,15 +151,40 @@ export const run = async (args: readonly string[]): Promise<number> => {
     console.log(HELP);
     return 0;
   }
-  if (!kind || !folder || extra.length) {
+  if (!kind || (!folder && kind !== "azure") || extra.length) {
     console.error(HELP);
     return 2;
   }
-  if (kind !== "terraform" && kind !== "compose" && kind !== "kubernetes")
+  if (kind !== "terraform" && kind !== "compose" && kind !== "kubernetes" && kind !== "azure")
     throw new ImportError(`"${kind}" can't be imported. "terraform", "compose" and "kubernetes" can.`);
   for (const [option, only] of Object.entries(ONLY))
     if (values[option as keyof typeof ONLY] !== undefined && only !== kind)
       throw new ImportError(`--${option} is only for ${only}.`);
+
+  if (kind === "azure") {
+    if (folder !== undefined)
+      throw new ImportError("Drawing a folder of Azure results isn't built yet. --commands <folder> is.");
+    if (values.commands === undefined) throw new ImportError("azure needs --commands <folder>.");
+    for (const option of ["output", "root", "all", "all-links"] as const)
+      if (values[option] !== undefined) throw new ImportError(`--${option} doesn't apply to --commands.`);
+    const commands = azureCommands({
+      types: (values.types ?? []).flatMap((one) => one.split(",")).filter(Boolean),
+      resourceGroups: values["resource-group"] ?? [],
+      subscriptions: values.subscription ?? [],
+    });
+    if (values["dry-run"]) {
+      console.log(commands.script.trimEnd());
+      console.error("Nothing was written.");
+      return 0;
+    }
+    await writeCommands(values.commands, commands, values.force ?? false);
+    console.error(
+      `Wrote ${join(values.commands, "commands.sh")}, with ${commands.files.length} commands that only read.\nRead it, then run it where az is logged in: sh ${join(values.commands, "commands.sh")}`,
+    );
+    return 0;
+  }
+  // Only azure does without one.
+  if (folder === undefined) return 2;
 
   const { output } = values;
   const recordPath = `${output}.import.json`;

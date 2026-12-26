@@ -218,11 +218,18 @@ This can't prove what a real subscription returns, or that a diagram is complete
 
 ### To prove first
 
-These couldn't be checked, as `az` isn't installed where this was designed. Each is settled before building what relies on it.
+Tried on a real subscription. No data from it is recorded here.
 
-1. The JSON `az graph query` prints, in particular the names of its count and skip token.
-2. That `AZURE_EXTENSION_USE_DYNAMIC_INSTALL=no` stops the extension being installed. Microsoft documents the setting and the naming pattern, but not this variable.
-3. Whether a query can pick ids out of a type's properties.
-4. That `commands.sh` runs as written in Azure Cloud Shell.
-5. That role assignments give the identity, scope and role needed to match them, and can be limited to apps and services.
-6. That subnets come within their VNet's properties, as they aren't listed as a type of their own.
+Settled:
+
+- `az graph query` prints an object with `data` (the rows), `count`, `total_records` and `skip_token`, which is `null` when there is no more. `az account list` prints a plain array.
+- A query can pick ids out of a type's properties with `extract_all`. A thing with none has `null`, not an empty array.
+- Subnets and peerings come within their VNet's `properties`.
+- `commands.sh` ran to the end, with a file for every command. A kind with nothing has no rows.
+
+Still to prove:
+
+1. That `AZURE_EXTENSION_USE_DYNAMIC_INSTALL=no` stops the extension being installed. It was installed by hand first, so this wasn't exercised.
+2. That `commands.sh` runs as written in Azure Cloud Shell, if it wasn't what was used.
+3. That a skip token fetches the next page. No query had more than 1,000 rows.
+4. That role assignments give the identity, scope and role needed to match them, and can be limited to apps and services. Their commands aren't written yet.

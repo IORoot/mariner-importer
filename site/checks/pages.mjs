@@ -39,7 +39,7 @@ for (const [path, text] of pages)
       commands++;
       const [kind, ...rest] = words.trim().split(/\s+/);
       if (kind === '--help') continue;
-      need(['terraform', 'compose', 'kubernetes'].includes(kind), `${path}: ${kind} isn't an import type`);
+      need(['terraform', 'compose', 'kubernetes', 'azure'].includes(kind), `${path}: ${kind} isn't an import type`);
       for (const word of rest.filter((one) => /^-/.test(one))) {
         const name = word.replace(/^--?/, '').replace(/=.*/, '');
         const option = known.get(name) ?? [...known.values()].find(({ short }) => short === name && !word.startsWith('--'));

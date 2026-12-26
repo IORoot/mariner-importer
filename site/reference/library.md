@@ -40,6 +40,26 @@ It gives:
 
 [Updates](/learn/keeping-up-to-date#update) work as they do for a folder, as long as each `key` stays the same from one import to the next. `importType` has to be one of the three that exist, and only decides which diagrams it may update.
 
+## Azure commands
+
+### `azureCommands` {#azureCommands}
+
+<<< @/examples/out/signature-azureCommands.ts
+
+The script that [`--commands`](/reference/command#commands) writes, its plan, and the names of the files that running it leaves, with [`AzureCommandOptions`](#AzureCommandOptions). It writes and runs nothing. It is not an [import](/learn/what-an-import-is#import): nothing is drawn yet.
+
+### `AzureCommandOptions` {#AzureCommandOptions}
+
+<<< @/examples/out/signature-AzureCommandOptions.ts
+
+| Name | The same as |
+|---|---|
+| `types` | [`--types`](/reference/command#types) |
+| `resourceGroups` | [`--resource-group`](/reference/command#resource-group) |
+| `subscriptions` | [`--subscription`](/reference/command#subscription) |
+
+It throws an [`ImportError`](#ImportError) for a value that can't be one of these, as every [import](/learn/what-an-import-is#import) does.
+
 ## Options for importing
 
 The paths are the same as [the command's](/reference/command#every-import-type): `roots` and `files` are from the folder being imported, and `varFiles` and `valueFiles` are from the current directory.

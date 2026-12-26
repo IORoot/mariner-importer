@@ -4,6 +4,10 @@
 
 Built with Mariner.js 0.5.4.
 
+### New features
+
+- Writes read-only `az` commands for you to run against Azure, with `azure --commands`. The importer never runs `az`. Drawing their results comes next.
+
 ### Bug fixes
 
 - Keeps your edits when a Terraform `moved` block names an instance, or is inside a module with `for_each`.

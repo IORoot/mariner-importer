@@ -2,6 +2,7 @@
 
 ```txt
 mariner-import <terraform|compose|kubernetes> <folder> [options]
+mariner-import azure --commands <folder> [options]
 ```
 
 Reads a folder of infrastructure code and writes a diagram of it. If the diagram exists, it is [updated](/learn/keeping-up-to-date#update). [Install](/quick-start/install) says how to get the command.
@@ -28,6 +29,10 @@ Options can go anywhere after the command. Write a value after a space or an equ
 | [`--values <file>`](/importers/helm#values) | `kubernetes`, for charts | ✓ |
 | [`--set <name=value>`](/importers/helm#set) | `kubernetes`, for charts | ✓ |
 | [`--namespace <name>`](/importers/kubernetes#namespace) | `kubernetes` | |
+| [`--commands <folder>`](#commands) | `azure` | |
+| [`--types <a,b>`](#types) | `azure` | ✓ |
+| [`--resource-group <name>`](#resource-group) | `azure` | ✓ |
+| [`--subscription <id>`](#subscription) | `azure` | ✓ |
 
 ## Options for every import type {#every-import-type}
 
@@ -96,6 +101,51 @@ It is for a diagram whose import record is lost, for a file that no import made,
 ### `--help` {#help}
 
 Prints the options. The short form is `-h`.
+
+## Azure commands {#azure}
+
+`azure` doesn't read a folder of code. It writes commands for you to run against what is in Azure. The importer never runs `az` and never contacts Azure. Drawing what the commands return isn't built yet.
+
+### `--commands` {#commands}
+
+Writes `commands.sh` and `plan.json` into this folder, and makes the folder if it has to.
+
+```sh
+mariner-import azure --commands ./azure
+```
+
+Read `commands.sh`, then run it where `az` is logged in. Every `az` command in it only reads, is `az account list` or `az graph query`, and has two lines saying what it reads and why. Delete any you don't want to run. Each saves a JSON file beside the script.
+
+- It needs the `resource-graph` extension: `az extension add --name resource-graph`. The script doesn't install it.
+- An account with only the Reader role is enough.
+- The results hold names, ids and network details. Keep them out of a repository.
+- A folder that already holds results is refused, unless [`--force`](#force) is given, which removes the ones about to be asked for again.
+
+With [`--dry-run`](#dry-run) the script is printed and nothing is written. `--output`, `--root`, `--all` and `--all-links` don't apply.
+
+### `--types` {#types}
+
+Only these types, separated by commas. Give Azure's name, such as `microsoft.compute/virtualmachines`, or a short one, such as `vm` or `nsg`. What is needed to place them, such as networks for virtual machines, gets commands too, which say so.
+
+```sh
+mariner-import azure --commands ./azure --types vm,nsg
+```
+
+### `--resource-group` {#resource-group}
+
+Only this resource group. Virtual networks in other groups may still be asked for, by a command that says so, as a virtual machine is often in a network that is elsewhere.
+
+```sh
+mariner-import azure --commands ./azure --resource-group shop-rg
+```
+
+### `--subscription` {#subscription}
+
+Only this subscription, by its id.
+
+```sh
+mariner-import azure --commands ./azure --subscription 00000000-0000-0000-0000-000000000000
+```
 
 ## What it prints
 
