@@ -60,7 +60,13 @@ None of the result files is there, or none holds results.
 Azure gives at most 1,000 things at a time.
 
 **Nothing in the results is of the type "*type*". There are: *types*.**\
-Also said of `--resource-group`, as *Nothing in the results is in the resource group*, and of `--subscription`, as *Nothing in the results is in the subscription*. Each lists what there is. If it should be there, check that its [command](/reference/command#commands) was run.
+The value given to [`--types`](/reference/command#types) is a type, but the folder has none of it. The message lists what there is. If it should be there, check that its [command](/reference/command#commands) was run.
+
+**Nothing in the results is in the resource group "*name*". There are: *groups*.**\
+The same, for [`--resource-group`](/reference/command#resource-group).
+
+**Nothing in the results is in the subscription "*id*". There are: *subscriptions*.**\
+The same, for [`--subscription`](/reference/command#subscription), which takes the id and not the name.
 
 **Nothing in the results matches all of those together. The types are: *types*. The resource groups are: *groups*.**\
 Each thing asked for is there, but none of them is all of it at once. See [Draw part of it](/importers/azure#part).

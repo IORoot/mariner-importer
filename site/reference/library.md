@@ -81,7 +81,7 @@ The paths are the same as [the command's](/reference/command#every-import-type):
 | `types` | [`--types`](/reference/command#types) |
 | `resourceGroups` | [`--resource-group`](/reference/command#resource-group) |
 | `subscriptions` | [`--subscription`](/reference/command#subscription) |
-| `pick` | the [list at a terminal](/importers/azure#part). It is given each type and resource group with its count, and returns those to leave out. It isn't called if any of the three above is given |
+| `pick` | the [list at a terminal](/importers/azure#part). It is given a list of `{ of, name, count }`, where `of` is `type` or `resource-group`, and returns those to leave out. It isn't called if any of the three above is given |
 
 ### `TerraformOptions` {#TerraformOptions}
 
