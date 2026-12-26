@@ -194,6 +194,22 @@ const commandsFor = ({ types = [], resourceGroups = [], subscriptions = [] }: Az
       );
   }
 
+  // Not narrowed to the resource groups: an address may be in another one than its VM.
+  if ([...chosen.keys()].some((kind) => kind.file === "network-security-groups"))
+    query(
+      "public-ip-addresses",
+      [
+        "Reads the address of each public IP, and its id. Nothing else.",
+        "Used to join rules that name a VM's public address. Skip it and those links are missing.",
+      ],
+      [
+        "resources",
+        'where type =~ "microsoft.network/publicipaddresses"',
+        "project id, address = properties.ipAddress",
+      ],
+      { kind: "public-ip-addresses" },
+    );
+
   const known = KINDS.flatMap((kind) => kind.types);
   if (others.length || !types.length) {
     query(
@@ -267,6 +283,7 @@ export const RESULT_FILES: readonly string[] = [
   "resource-groups",
   ...KINDS.map((kind) => kind.file),
   ...ELSEWHERE.map(([file]) => `${file}-elsewhere`),
+  "public-ip-addresses",
   "chosen-types",
   "other-types",
   "role-assignments",

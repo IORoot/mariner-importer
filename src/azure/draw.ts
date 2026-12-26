@@ -153,7 +153,7 @@ const idsIn = (value: unknown): string[] => {
 };
 
 export const drawAzure = (
-  { subscriptions, groups, assignments, roles, rows, unread, fittings }: Results,
+  { subscriptions, groups, assignments, roles, publicIps, rows, unread, fittings }: Results,
   { all = false, allLinks = false, groupBy, everyEnd = false }: DrawOptions = {},
 ): Infrastructure => {
   const nodes = new Map<string, ImportedNode>();
@@ -566,8 +566,11 @@ export const drawAzure = (
     // An update is told of the subnet too, so that a Link to it stays when a machine arrives.
     for (const id of found) if (everyEnd || !covered.has(`${key} ${id}`)) join(key, id);
   }
+  const publicById = new Map(publicIps.map((one) => [keyOf(one.id), addressOf(one.address)]));
   /** The private addresses of each drawn VM, and the network each is in. */
   const addresses: { vm: string; address: string; network: string }[] = [];
+  /** And the public ones, which are in none. */
+  const publics: { vm: string; address: string }[] = [];
   for (const [card, vm] of owners) {
     const nic = things.get(card);
     if (nic?.armType !== INTERFACE || things.get(vm)?.armType !== MACHINE || !nodes.has(vm)) continue;
@@ -575,6 +578,8 @@ export const drawAzure = (
       const address = addressOf(properties(one).privateIPAddress);
       const network = idOf(properties(one).subnet)?.replace(/\/subnets\/[^/]+$/, "");
       if (address && network) addresses.push({ vm, address, network });
+      const open = publicById.get(idOf(properties(one).publicIPAddress));
+      if (open) publics.push({ vm, address: open });
     }
   }
   const peers = new Map<string, Set<string>>();
@@ -602,16 +607,20 @@ export const drawAzure = (
       ...asRows(things.get(group)!.row.subnets).flatMap((one) => keyOf(one.id)?.replace(/\/subnets\/[^/]+$/, "") ?? []),
     ]);
     /** The guarded side means only what the group guards. */
-    const inside = (address: string) => own.flatMap((one) => (one.address === address ? [one.vm] : []));
-    /** The other side means the one VM with the address in a network, or a peer of it; two are no answer. */
-    const reached = (address: string) =>
-      [...networks].flatMap((network) => {
+    const ownPublic = publics.filter((one) => guarded.has(one.vm));
+    const inside = (address: string) =>
+      [...own, ...ownPublic].flatMap((one) => (one.address === address ? [one.vm] : []));
+    /** The other side means a public address anywhere, or the one VM with it in a network or a peer; two are no answer. */
+    const reached = (address: string) => [
+      ...publics.flatMap((one) => (one.address === address ? [one.vm] : [])),
+      ...[...networks].flatMap((network) => {
         const near = new Set([network, ...(peers.get(network) ?? [])]);
         const found = new Set(
           addresses.flatMap((one) => (one.address === address && near.has(one.network) ? [one.vm] : [])),
         );
         return found.size === 1 ? [...found] : [];
-      });
+      }),
+    ];
     const into = destinations.flatMap(way === "in" ? inside : reached);
     const outOf = sources.flatMap(way === "in" ? reached : inside);
     if (!into.length && !outOf.length) continue;

@@ -21,6 +21,8 @@ export interface Results {
   /** The roles that apps and services have, and the names of the roles there are. */
   readonly assignments: readonly Row[];
   readonly roles: readonly Row[];
+  /** The id and address of each public IP. */
+  readonly publicIps: readonly Row[];
   /** Each row of the other files, and how it was asked for: only to place or join something else, or by name. */
   readonly rows: readonly ({
     readonly row: Row;
@@ -156,6 +158,7 @@ export const readResults = async (folder: string, partial = false): Promise<Resu
   const groups: Row[] = [];
   const assignments: Row[] = [];
   const roles: Row[] = [];
+  const publicIps: Row[] = [];
   const rows: ({ row: Row; isElsewhere: boolean } & Asked)[] = [];
   const unread: (readonly [string, string, boolean?])[] = [];
   const left: NextPage[] = [];
@@ -213,6 +216,7 @@ export const readResults = async (folder: string, partial = false): Promise<Resu
     else if (file === "resource-groups.json") for (const row of found) groups.push(row);
     else if (file === "role-assignments.json") for (const row of found) assignments.push(row);
     else if (file === "role-names.json") for (const row of found) roles.push(row);
+    else if (file === "public-ip-addresses.json") for (const row of found) publicIps.push(row);
     else {
       // Asked for from the resource groups that weren't chosen.
       const isElsewhere = asked?.notResourceGroups !== undefined;
@@ -234,5 +238,5 @@ export const readResults = async (folder: string, partial = false): Promise<Resu
     );
   }
   const isWhole = !isNarrowed && finished.length === files.length;
-  return { subscriptions, groups, assignments, roles, rows, types, unread, finished, isWhole, hasPlan };
+  return { subscriptions, groups, assignments, roles, publicIps, rows, types, unread, finished, isWhole, hasPlan };
 };

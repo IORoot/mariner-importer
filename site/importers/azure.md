@@ -55,7 +55,7 @@ mariner-import azure ./azure -o live.mariner
 ```
 
 ::: warning Keep these out of a repository
-The result files hold names, ids and network details of your infrastructure, with your open ports and allowed addresses. The diagram shows the open ports too, in its [rules](#rules). Don't commit the folder, and think who sees the diagram. The [import record](/learn/keeping-up-to-date#import-record) beside the diagram holds resource ids, which include **subscription ids**, so think before you commit that too, above all to a public repository.
+The result files hold names, ids and network details of your infrastructure, with your open ports, allowed addresses and public IP addresses. The diagram shows the open ports too, in its [rules](#rules). Don't commit the folder, and think who sees the diagram. The [import record](/learn/keeping-up-to-date#import-record) beside the diagram holds resource ids, which include **subscription ids**, so think before you commit that too, above all to a public repository.
 :::
 
 ## An example {#example}
@@ -237,11 +237,12 @@ Each security group has a grey line of its own, with a fork to every virtual mac
 
 ### Rules that name a virtual machine {#rule-links}
 
-A rule that names a virtual machine by one private address, written alone or as `/32`, is joined to it: green if it allows, red if it denies. The arrow points to the machine when it is the destination, and from the machine when it is the source. A rule that names several machines stands once in each of their rows. These links carry no moving traffic, so that nothing looks as if it gets past a deny rule.
+A rule that names a virtual machine by one address, private or public, written alone or as `/32`, is joined to it: green if it allows, red if it denies. The arrow points to the machine when it is the destination, and from the machine when it is the source. A rule that names several machines stands once in each of their rows. These links carry no moving traffic, so that nothing looks as if it gets past a deny rule.
 
 - The guarded side of a rule, its destination if inbound and its source if outbound, only means a machine that the group guards.
-- The other side only means a machine in the same network as one the group guards, or in a peer of it. An address that two such machines have is taken for neither.
-- Public addresses, ranges, service tags and application security groups give no link.
+- On the other side, a private address only means a machine in the same network as one the group guards, or in a peer of it. An address that two such machines have is taken for neither. A public address means its machine in any network.
+- A public address is the one of a public IP on the machine's network interface. The command reads nothing else of it. Addresses are only used to match, and are left out of the diagram. Results made before they were asked for join by private address only, until you write the commands again with `--commands` and [`--force`](/reference/command#force), and run them.
+- Ranges, service tags and application security groups give no link.
 
 A link shows what a rule says, not what traffic gets through: priorities, and a second group on the same machine, aren't worked out. A rule whose group is in another resource group than the machine stays in its list, and its link is a long one. An update doesn't move rules, so one that it adds isn't in its row until [`--force`](/reference/command#force) redraws the diagram.
 

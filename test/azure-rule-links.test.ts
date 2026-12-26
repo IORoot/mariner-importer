@@ -36,6 +36,8 @@ interface Estate {
   readonly nets: readonly (readonly [string, string[]?])[];
   readonly machines: readonly Machine[];
   readonly groups: Readonly<Record<string, readonly object[]>>;
+  /** Each machine's public address, on its interface. */
+  readonly publics?: Readonly<Record<string, string>>;
 }
 
 let at: string;
@@ -46,7 +48,7 @@ afterEach(async () => {
   await rm(at, { recursive: true });
 });
 
-const azure = async ({ nets, machines, groups }: Estate, existing?: Diagram) => {
+const azure = async ({ nets, machines, groups, publics = {} }: Estate, existing?: Diagram) => {
   const files: Record<string, unknown[]> = {
     subscriptions: [{ id: SUB, name: "Shop" }],
     "resource-groups": [{ id: group, name: "rg", subscriptionId: SUB }],
@@ -59,7 +61,15 @@ const azure = async ({ nets, machines, groups }: Estate, existing?: Diagram) => 
     "network-interfaces": machines.map(([name, net, address]) =>
       row("Network/networkInterfaces", `${name}-nic`, {
         virtualMachine: id("Compute/virtualMachines", name),
-        ipConfigurations: [{ properties: { subnet: { id: `${netId(net)}/subnets/s` }, privateIPAddress: address } }],
+        ipConfigurations: [
+          {
+            properties: {
+              subnet: { id: `${netId(net)}/subnets/s` },
+              privateIPAddress: address,
+              ...(publics[name] && { publicIPAddress: { id: id("Network/publicIPAddresses", `${name}-ip`) } }),
+            },
+          },
+        ],
       }),
     ),
     "network-security-groups": Object.entries(groups).map(([name, rules]) =>
@@ -70,6 +80,10 @@ const azure = async ({ nets, machines, groups }: Estate, existing?: Diagram) => 
           .map(([vm]) => ({ id: id("Network/networkInterfaces", `${vm}-nic`) })),
       }),
     ),
+    "public-ip-addresses": Object.entries(publics).map(([name, address]) => ({
+      id: id("Network/publicIPAddresses", `${name}-ip`),
+      address,
+    })),
   };
   const { plan, files: wanted } = azureCommands({});
   for (const file of wanted) {
@@ -155,6 +169,47 @@ test("the other side of a rule only matches its own network or a peer", async ()
   expect(await ruled(alone.source)).toEqual(["in -> web allow"]);
   const peered = await azure({ nets: [["a", ["b"]], ["b", ["a"]], ["c"]], machines, groups });
   expect(await ruled(peered.source)).toEqual(["in -> web allow", "in <- near allow"]);
+});
+
+test("a rule that names a public address is joined to its VM, in any network", async () => {
+  const made = await azure({
+    nets: [["a"], ["b"]],
+    machines: [
+      ["web", "a", "10.0.0.4", "nsg"],
+      // Not a peer of the guarded network: a public address means the same everywhere.
+      ["far", "b", "10.0.0.4"],
+    ],
+    publics: { web: "203.0.113.10", far: "198.51.100.20" },
+    groups: {
+      nsg: [
+        rule("in", 100, { ...into("203.0.113.10/32"), ...from("198.51.100.20") }),
+        // Not guarded by this group.
+        rule("to-unguarded", 110, into("198.51.100.20")),
+      ],
+    },
+  });
+  expect(await ruled(made.source)).toEqual(["in -> web allow", "in <- far allow"]);
+  expect(made.source).not.toMatch(/203\.0\.113|198\.51\.100/);
+});
+
+test("the command for public addresses only reads them, and only where there are rules to join", () => {
+  const { script, files } = azureCommands({ types: ["nsg"] });
+  expect(files).toContain("public-ip-addresses.json");
+  expect(script).toMatch(
+    /\n# Reads [^\n]*public IP[^\n]*\n# Used to [^\n]*\naz graph query [^']*'[^']*project id, address = properties\.ipAddress\n[^']*' [^\n]*> public-ip-addresses\.json\n/,
+  );
+  expect(azureCommands({ types: ["vm"] }).files).not.toContain("public-ip-addresses.json");
+});
+
+test("results from before public addresses were asked for still import", async () => {
+  await azure(ONE);
+  const old = JSON.parse(azureCommands({}).plan) as { results: { file: string }[] };
+  old.results = old.results.filter((one) => one.file !== "public-ip-addresses.json");
+  await writeFile(join(at, "plan.json"), JSON.stringify(old));
+  await rm(join(at, "public-ip-addresses.json"), { force: true });
+  const made = await importAzure(at);
+  expect(made.notes.warnings).toEqual([]);
+  expect(await ruled(made.source)).toContain("ssh-in -> web allow");
 });
 
 test("an update swaps the colour when a rule changes from allow to deny", async () => {
