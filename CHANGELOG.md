@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Built with Mariner.js 0.6.0.
+Built with Mariner.js 0.7.0.
 
 ### New features
 
@@ -35,7 +35,7 @@ Built with Mariner.js 0.6.0.
 
 ### Changes
 
-- Updates Mariner.js to 0.6.0.
+- Updates Mariner.js to 0.7.0.
 - Draws the diagrams on the docs site live, so they can be panned, zoomed and rotated, instead of showing pictures.
 - Set mariner-js to 0.5.0 and add the update workflow.
 
