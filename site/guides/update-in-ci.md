@@ -10,8 +10,8 @@ Put the import in a script in your repository, so that people and CI run the sam
 
 ```sh
 #!/bin/sh
-# Updates the diagram of the infrastructure. IMPORTER is where mariner-importer is.
-node "${IMPORTER:-$HOME/mariner-importer}/src/cli.ts" terraform infra \
+# Updates the diagram of the infrastructure.
+npx --yes mariner-importer@0.2.0 terraform infra \
   --var-file infra/production.tfvars \
   -o docs/infra.mariner
 ```
@@ -36,17 +36,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/checkout@v7
-        with:
-          repository: IORoot/mariner-importer
-          path: .importer
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: npx --yes pnpm@10 --dir .importer install --prod
       - run: sh diagram.sh
-        env:
-          IMPORTER: .importer
       - name: Commit the diagram if it changed
         run: |
           git add docs/infra.mariner docs/infra.mariner.import.json
@@ -59,7 +52,7 @@ jobs:
 
 Change `infra` and `docs/infra.mariner` to your own paths.
 
-The importer has no releases yet, so this uses the newest version. To stay on one version, add `ref:` with a commit under `repository:`.
+`@0.2.0` keeps everyone on one version of the importer. Change it to update.
 
 GitHub's Ubuntu runners have `helm` and `kubectl`, so [charts](/importers/helm) and [overlays](/importers/kustomize) work without another step. If a chart has dependencies, run `helm dependency update` before the import.
 
@@ -78,4 +71,4 @@ It fails, and shows the difference, if someone changed the code without running 
 
 ## On another CI service
 
-The importer needs Node 22.18 or later, and the files. It uses no secrets and no network. The [exit code](/reference/command#exit-codes) is 0 if the import worked, whether or not anything changed.
+The importer needs Node 22.18 or later, and the files. It uses no secrets, and no network once `npx` has downloaded it. The [exit code](/reference/command#exit-codes) is 0 if the import worked, whether or not anything changed.

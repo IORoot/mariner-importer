@@ -1,10 +1,19 @@
 {
   "name": "mariner-importer",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.2.0",
   "description": "Turns infrastructure code into Mariner diagrams.",
   "type": "module",
   "license": "MIT",
+  "author": "Andy Pearson",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/IORoot/mariner-importer.git"
+  },
+  "homepage": "https://ioroot.github.io/mariner-importer/",
+  "bugs": "https://github.com/IORoot/mariner-importer/issues",
+  "files": [
+    "dist"
+  ],
   "engines": {
     "node": ">=22.18"
   },
@@ -14,13 +23,27 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "publishConfig": {
+    "access": "public",
+    "bin": {
+      "mariner-import": "dist/cli.js"
+    },
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
   "scripts": {
     "import": "node src/cli.ts",
     "samples": "node scripts/samples.ts",
     "test": "node scripts/mariner-version.mjs check && vitest run",
     "typecheck": "tsc -p tsconfig.json",
     "format": "biome format --write .",
-    "format:check": "biome format ."
+    "format:check": "biome format .",
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "pnpm run build"
   },
   "dependencies": {
     "@cdktn/hcl2json": "^0.25.3",

@@ -1,14 +1,12 @@
 # TypeScript quick start
 
-Import from your own program, without the command. It assumes the importer is in `~/mariner-importer`, as [Install](/quick-start/install) puts it.
+Import from your own program, without the command.
 
 ## Add it to your project
 
 ```sh
-pnpm add link:$HOME/mariner-importer
+npm install mariner-importer
 ```
-
-It has to be a link. The importer is TypeScript that Node runs as it is, and Node refuses to do that for a package copied into `node_modules`.
 
 ## Import a folder
 
