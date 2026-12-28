@@ -1,11 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-28)
+
+The importer can now be installed from npm, and reads Azure as it is running.
 
 Built with Mariner.js 0.7.1.
 
 ### New features
 
+- Installs from npm, as the `mariner-import` command and the `mariner-importer` library.
 - Draws Azure public IPs, network interfaces, route tables, availability sets, App Service plans, MySQL flexible servers, Recovery Services vaults, query packs and security group rules as Mariner's own objects, and each network security group as a platform.
 - Fetches Azure results that come in several pages: `commands.sh` is rewritten with the commands for the rest until everything is read, and `--partial` draws what there is.
 - Writes read-only `az` commands for you to run against Azure, with `azure --commands`. The importer never runs `az`.

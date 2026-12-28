@@ -1,6 +1,6 @@
 # Mariner importer
 
-![Importer 0.1.0](https://img.shields.io/badge/Importer-0.1.0-555) ![Mariner.js 0.7.1](https://img.shields.io/badge/Mariner.js-0.7.1-e03a2f) <!-- versions -->
+![Importer 0.2.0](https://img.shields.io/badge/Importer-0.2.0-555) ![Mariner.js 0.7.1](https://img.shields.io/badge/Mariner.js-0.7.1-e03a2f) <!-- versions -->
 
 Turns infrastructure code into [Mariner](https://github.com/IORoot/mariner.js) diagrams, and keeps them up to date. It reads:
 
@@ -15,15 +15,15 @@ The [documentation](https://ioroot.github.io/mariner-importer/) has quick starts
 
 ## Use
 
-Needs Node 22.18 or later and pnpm. Charts also need `helm`, and overlays `kubectl`. Live Azure needs `az` wherever you run its commands, not necessarily here.
+Needs Node 22.18 or later. Charts also need `helm`, and overlays `kubectl`. Live Azure needs `az` wherever you run its commands, not necessarily here.
 
 ```sh
-pnpm install
-node src/cli.ts terraform ./infra -o infra.mariner
-node src/cli.ts compose ./app -o app.mariner
-node src/cli.ts kubernetes ./deploy -o cluster.mariner
-node src/cli.ts azure --commands ./azure   # then: sh ./azure/commands.sh
-node src/cli.ts azure ./azure -o live.mariner   # --all-links shows which apps may use what
+npm install -g mariner-importer
+mariner-import terraform ./infra -o infra.mariner
+mariner-import compose ./app -o app.mariner
+mariner-import kubernetes ./deploy -o cluster.mariner
+mariner-import azure --commands ./azure   # then: sh ./azure/commands.sh
+mariner-import azure ./azure -o live.mariner   # --all-links shows which apps may use what
 ```
 
 Run the same command again after the code changes. The code decides what exists; your labels, colours, positions, ids and hand-added things are kept, and what you deleted stays deleted. That relies on `infra.mariner.import.json`, written beside the diagram: commit both.
@@ -116,6 +116,7 @@ const next = await importTerraform("./infra", {}, { source, record });
 | Command | Does |
 |---|---|
 | `pnpm test` | Runs the tests |
+| `pnpm build` | Compiles the command and library into `dist/`, as publishing does |
 | `pnpm samples` | Imports real projects, side by side, in about a minute; downloads them the first time, which needs `helm` |
 | `pnpm typecheck` | Type-checks everything |
 | `pnpm format` | Formats with Biome |

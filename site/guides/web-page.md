@@ -6,16 +6,7 @@ It assumes you have [imported](/quick-start/install) a diagram called `infra.mar
 
 ## Get the viewer
 
-[Mariner viewer](https://github.com/IORoot/mariner-viewer) is one script. Build it once:
-
-```sh
-git clone https://github.com/IORoot/mariner-viewer.git
-cd mariner-viewer
-npm install
-npm run build
-```
-
-Copy `dist/mariner-viewer.js` to your site, and put `infra.mariner` beside it.
+[Mariner viewer](https://github.com/IORoot/mariner-viewer) is one script. [Download it](https://github.com/IORoot/mariner-viewer/releases/latest/download/mariner-viewer.js), copy it to your site, and put `infra.mariner` beside it.
 
 ## Add it to the page
 
