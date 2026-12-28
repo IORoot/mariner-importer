@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+Built with Mariner.js 0.8.0.
+
+### Changes
+
+- Updates Mariner.js to 0.8.0.
+
 ## 0.2.0 (2026-12-28)
 
 The importer can now be installed from npm, and reads Azure as it is running.
