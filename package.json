@@ -1,6 +1,6 @@
 {
   "name": "mariner-importer",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Turns infrastructure code into Mariner diagrams.",
   "type": "module",
   "license": "MIT",

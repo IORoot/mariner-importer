@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 (2026-12-28)
+
+Lays out and checks diagrams with Mariner.js 0.8.0.
 
 Built with Mariner.js 0.8.0.
 
