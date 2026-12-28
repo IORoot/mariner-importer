@@ -1,0 +1,97 @@
+name: Release
+
+# Releases the package, started by hand with a version and a one-sentence summary. It checks the code, bumps
+# the version and the changelog, publishes to npm, then commits, tags and creates the GitHub Release.
+# npm's trusted publisher for this package is bound to this filename and to the `release` environment, so
+# there is no npm token. The same steps as publish-npm.yml in IORoot/mariner.js.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version to release, e.g. 0.2.1"
+        required: true
+        type: string
+      summary:
+        description: "One sentence for the changelog and the GitHub Release"
+        required: true
+        type: string
+
+permissions:
+  actions: write
+  contents: write
+  id-token: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: release
+    env:
+      PACKAGE: mariner-importer
+      VERSION: ${{ inputs.version }}
+      SUMMARY: ${{ inputs.summary }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.31.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install -g npm@11.5.1
+
+      - name: Check the release can start
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then echo "Release from main, not $GITHUB_REF."; exit 1; fi
+          if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then echo "$VERSION is not a version such as 0.2.1."; exit 1; fi
+          if npm view "$PACKAGE@$VERSION" version 2>/dev/null | grep -q .; then echo "$PACKAGE@$VERSION is already on npm."; exit 1; fi
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then echo "The tag v$VERSION already exists."; exit 1; fi
+
+      - run: pnpm install --frozen-lockfile
+
+      # Refuses if nothing is unreleased, so a release always has notes.
+      - name: Bump the version and changelog
+        run: |
+          npm version "$VERSION" --no-git-tag-version
+          node scripts/mariner-version.mjs write
+          node scripts/changelog.mjs release "$VERSION" "$SUMMARY"
+
+      # After the bump, so that they also check the versions shown.
+      - run: pnpm typecheck && pnpm format:check && pnpm test
+
+      # pnpm pack applies publishConfig, which npm pack does not, and builds dist/ first. npm goes before the
+      # push: if it fails, main is left as it was.
+      - name: Publish to npm
+        run: |
+          PACK_DIR=$(mktemp -d)
+          pnpm pack --pack-destination "$PACK_DIR"
+          cd "$PACK_DIR"
+          npm publish "$PACKAGE-$VERSION.tgz" --access public --provenance --registry https://registry.npmjs.org
+
+      - name: Commit, tag and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "release $VERSION" -m "Changelog: none" -- package.json README.md CHANGELOG.md
+          git tag "v$VERSION"
+          git push origin HEAD:main "v$VERSION"
+
+      # A push made with this run's token starts no workflows, so the docs are started here.
+      - name: Create the GitHub Release and publish the docs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk -v v="$VERSION" 'index($0, "## " v " (") == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" --verify-tag --title "$PACKAGE $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --latest
+          gh workflow run docs.yml --ref main
